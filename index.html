@@ -101,6 +101,7 @@ h2.big { font-size: 33px; line-height: 1.05; }
 .opt.pic.yes { background: var(--soft); box-shadow: 0 0 0 3px var(--ok); }
 
 /* ---------- реплики ---------- */
+/* слово с дефисом не рвётся. В grid и flex текст с ним кладём одним span, иначе слово станет отдельной ячейкой */
 .nb { white-space: nowrap; }
 .fly { position: absolute; width: max-content; padding: 7px 13px; border-radius: 11px; background: #fff; color: #14302a; font-size: 16px; line-height: 1.25; font-weight: 640; text-align: center; max-width: 250px; box-shadow: 0 4px 14px rgba(20, 48, 60, .26); }
 .fly.good { background: #2f6b57; color: #fff; }
@@ -1520,7 +1521,13 @@ const Hams = (() => {
             this.hand = this.world(this.post(V3.mul(V3.add([-c.aL[0], c.aL[1], c.aL[2]], c.aR), 0.5)));
             this.mouth = this.world(this.head([0, noseC[1] - 0.10, noseC[2]]));
             // одежда
-            if (W.scarf) { const k = { pat: 1, col: W.scarf, col2: W.scarf2 || W.scarf, felt: 0.25 }, sm = M4.chain(M, M4.move(c.lean * 0.3, 0, 0), M4.ry(c.yaw * 0.25), M4.scale(1 + c.sq * 0.5, 1 - c.sq, 1 + c.sq * 0.5)); G.solid(K.scarf, sm, k); G.solid(K.tail, sm, k); G.solid(K.fringe, sm, { col: W.scarf, felt: 0.4 }); }
+            if (W.scarf) {
+                // шарф идёт за подбородком, иначе при кивке мех проходит сквозь вязку. Хвост только опускается следом и висит отвесно
+                const k = { pat: 1, col: W.scarf, col2: W.scarf2 || W.scarf, felt: 0.25 }, nod = Math.max(0, this.hd[1]), sway = M4.ry(c.yaw * 0.25), at = [0.23, 0.93, 0.66];
+                const sm = M4.chain(M, M4.move(c.lean * 0.3, 0, 0), M4.scale(1 + c.sq * 0.5, 1 - c.sq, 1 + c.sq * 0.5)), ring = M4.chain(M4.move(...PIV), sway, M4.rx(this.hd[1] * 0.9), M4.rz(this.hd[2] * 0.7), M4.move(0, 0, nod * 0.34), M4.move(-PIV[0], -PIV[1], -PIV[2]));
+                const d = V3.sub(M4.pt(ring, at), M4.pt(sway, at)), tail = M4.chain(sm, M4.move(d[0], d[1], d[2] + nod * 0.42), sway);
+                G.solid(K.scarf, M4.mul(sm, ring), k); G.solid(K.tail, tail, k); G.solid(K.fringe, tail, { col: W.scarf, felt: 0.4 });
+            }
             if (W.hat) {
                 const at = M4.mul(this.part([0, 1.80, 0.02]), M4.rx(-0.10)), k = { pat: 1, col: W.hat, col2: W.hat2 || W.hat, felt: 0.25 };
                 G.solid(K.hat, at, k); G.solid(K.brim, at, { ...k, col: W.brim || W.hat, col2: W.brim2 || W.hat2 || W.hat });
@@ -2702,7 +2709,7 @@ const Stage = (() => {
  */
 const UI = (() => {
     const q = {};
-    let edgeY = 0, H = 700, barH = 0;
+    let edgeY = 0, H = 700, barH = 0, born = 0;
 
     function init() {
         for (const k of ['app', 'panel', 'over', 'bar', 'fx', 'wipe', 'slots', 'snd']) q[k] = $('#' + k);
@@ -2713,6 +2720,8 @@ const UI = (() => {
         // первый же палец включает звук: браузеры не дают играть без касания
         const first = () => { if (!Sound.ctx || Sound.ctx.state !== 'running') Sound.start(); }; // и возвращает его после звонка
         for (const e of ['pointerup', 'touchend', 'keydown']) addEventListener(e, first);
+        // двойной тап не пролистывает экран, который только что появился
+        q.panel.addEventListener('click', (e) => { if (performance.now() - born < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
         measure();
     }
     const sound = () => { q.snd.setAttribute('aria-pressed', String(Store.d.sound)); q.snd.setAttribute('aria-label', Store.d.sound ? 'Выключить звук' : 'Включить звук'); };
@@ -2721,7 +2730,7 @@ const UI = (() => {
     function mood(m) { q.app.dataset.mood = m; $('meta[name=theme-color]').content = { forest: '#8fb6cf', studio: '#f6a7b9', night: '#0a1a33' }[m]; }
 
     /* ---------- панель ---------- */
-    /* o: { h, p, body, btn, cls } → отдаёт узлы страницы */
+    /* o: { h, p, body, btn, cls, hold } → отдаёт узлы страницы. hold: сколько ещё мс экран не реагирует на нажатия */
     async function page(o) {
         const was = q.panel.classList.contains('on'), from = q.panel.offsetHeight, box = el('div', `pg ${o.cls || ''}`);
         if (o.h) box.append(el('h2', o.big ? 'big' : '', tx(o.h)));
@@ -2730,7 +2739,7 @@ const UI = (() => {
         const hint = el('p', 'hint'); hint.setAttribute('role', 'status'); if (o.hint !== undefined) { hint.textContent = NBSP; box.append(hint); }
         let btn = null; if (o.btn) { btn = el('button', 'btn', tx(o.btn)); btn.type = 'button'; box.append(btn); }
         if (was && q.in.firstChild) { q.in.firstChild.classList.add('out'); await wait(130); }
-        q.in.replaceChildren(box); q.panel.scrollTop = 0;
+        q.in.replaceChildren(box); q.panel.scrollTop = 0; born = performance.now() + (o.hold || 0);
         q.panel.classList.add('on'); measure();
         const to = q.panel.offsetHeight;
         if (!was) { q.panel.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: CALM ? 1 : 520, easing: 'cubic-bezier(.2,.9,.25,1)' }); Sound.sfx('paper'); }
@@ -2739,6 +2748,14 @@ const UI = (() => {
         return { box, btn, hint, say: (s, bad) => { hint.innerHTML = tx(s); hint.classList.toggle('bad', !!bad); if (!CALM) hint.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); } };
     }
     const click = (b) => new Promise((r) => { b.addEventListener('click', () => { Sound.sfx('tap'); r(); }, { once: true }); });
+    /* Кнопка, которая переспрашивает: срабатывает со второго осознанного нажатия. Двойной тап не в счёт */
+    const sure = (b, ask_) => new Promise((r) => {
+        const was = b.innerHTML; let at = 0, back = 0;
+        b.addEventListener('click', () => {
+            const t = performance.now(); if (at) { if (t - at > 700) { clearTimeout(back); Sound.sfx('tap'); r(); } return; }
+            at = t; Sound.sfx('tap'); b.innerHTML = tx(ask_); back = setTimeout(() => { at = 0; b.innerHTML = was; }, 5000);
+        });
+    });
     async function tell(o) { const pg = await page({ btn: 'Дальше', ...o }); await click(pg.btn); return pg; }
     async function close() {
         if (!q.panel.classList.contains('on')) return;
@@ -2783,7 +2800,7 @@ const UI = (() => {
 
     /* ---------- реплика, улетающая вверх ---------- */
     function fly(text, x, y, cls = '') {
-        const n = el('b', `fly ${cls}`, tx(text)); n.style.left = clamp(x, 70, q.app.clientWidth - 70) + 'px'; n.style.top = y + 'px'; q.fx.append(n);
+        const n = el('b', `fly ${cls}`, tx(text)); n.style.top = y + 'px'; q.fx.append(n); const half = n.offsetWidth / 2 + 10; n.style.left = clamp(x, half, q.app.clientWidth - half) + 'px';
         n.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.8)' }, { opacity: 1, transform: 'translate(-50%,-22px) scale(1)', offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-34px)', offset: 0.72 }, { opacity: 0, transform: 'translate(-50%,-56px)' }], { duration: 1500, easing: 'ease-out' }).finished.then(() => n.remove());
     }
 
@@ -2813,7 +2830,7 @@ const UI = (() => {
     }
     const local = (e) => Stage.local(e.clientX, e.clientY);
 
-    return { init, page, tell, ask, click, close, shake, mid, slots, barOff, fly, wipe, drag, mood, edge, top, measure, local, get el() { return q; } };
+    return { init, page, tell, ask, click, sure, close, shake, mid, slots, barOff, fly, wipe, drag, mood, edge, top, measure, local, get el() { return q; } };
 })();
 
 /* Общая концовка каждого задания: показать ответ, скормить предмет, отметить в запасах. */
@@ -3002,7 +3019,7 @@ const Intro = (() => {
         const h = Stage.ham, d = Store.d, n = title(), puff = puffer(n); puff.set(1);
         Stage.setCheeks(d.L, d.R, true); if (!d.done) Stage.setBase('n'); h.wear.flower = d.L >= 7; h.arms('wave', 'rest');
         const m = el('div', 'menu'), a = el('button', 'btn', d.done ? tx('Открыть подарок') : tx('Продолжить')), b = el('button', 'link', d.done ? tx('Сыграть ещё раз') : tx('Начать заново')); a.type = b.type = 'button'; m.append(a, b); n.append(m);
-        const go = [UI.click(a).then(() => 'go'), UI.click(b).then(() => 'reset')]; if (d.once) { const c = el('button', 'link', tx('Сразу к подарку')); c.type = 'button'; b.before(c); go.push(UI.click(c).then(() => 'recall')); }
+        const go = [UI.click(a).then(() => 'go'), UI.sure(b, 'Точно с самого начала?').then(() => 'reset')]; if (d.once) { const c = el('button', 'link', tx('Сразу к подарку')); c.type = 'button'; b.before(c); go.push(UI.click(c).then(() => 'recall')); }
         const h1 = $('h1', n); let seen = ''; const seat = () => { if (seen === Stage.w + 'x' + Stage.h) return; seen = Stage.w + 'x' + Stage.h; Stage.view(d.done ? 'pair' : 'title', { pad: [h1.offsetTop + h1.offsetHeight - UI.top() - (h.wear.hat ? 4 : 0), m.offsetHeight + 40], anchor: 0.6 }, true); }; seat(); Stage.paint(0.016); const fit = setInterval(seat, 250);
         if (first) await first();
         const r = await Promise.race(go); clearInterval(fit);
@@ -3107,7 +3124,7 @@ const Forest = (() => {
                 for (let i = list.length - 1; i >= 0; i--) {
                     const q = list[i]; q.w += dt * q.sp;
                     if (!q.done) { q.y -= q.v * dt; q.x += Math.sin(q.w * 0.35) * dt * 0.28; }
-                    const near = !q.done && Math.abs(q.x - h.pos[0]) < 0.50 && q.y < 1.72 && q.y > 1.02, [sx, sy] = Gfx.project([q.x, q.y, 0.9]);
+                    const near = got < need && !q.done && Math.abs(q.x - h.pos[0]) < 0.50 && q.y < 1.72 && q.y > 1.02, [sx, sy] = Gfx.project([q.x, q.y, 0.9]);
                     if (near) {
                         q.done = true; q.a = 0; h.v.sq = 1.4;
                         if (q.k === 'maple') { got++; dots.children[got - 1].className = 'on'; Sound.sfx('tick', got * 2); Sound.sfx('cheek', got); h.chew = 0.35; h.to.L = clamp(got * 0.018); Stage.burst('spark', [q.x, q.y, 1], 7); Stage.setBase('happy'); clearTimeout(run); run = setTimeout(() => Stage.setBase('wow'), 420); if (got === need) setTimeout(() => done([sx, sy]), 450); }
@@ -3353,7 +3370,7 @@ const Studio = (() => {
         const body = el('div', 'boss'), chat = el('p', 'bubble'), row = el('div', 'acts'), more = el('button', 'btn', 'Побольше'), no = el('button', 'nope', tx('Сказать «нет»')); more.type = no.type = 'button'; const cw = el('div', 'cw'); cw.append(card); row.append(more, no); body.append(cw, chat, row);
         await UI.page({ h: 'Правка от заказчика', body }); const big = el('canvas', 'giant'), MAX = K[K.length - 1], s0 = w * 0.25, full = s0 * MAX * 1.2; big.width = big.height = 1200; { const g = big.getContext('2d'); g.shadowColor = 'rgba(60,20,0,.30)'; g.shadowBlur = 60; g.shadowOffsetY = 34; g.drawImage(Items.icon('logo', 1000), 100, 100); } let n = 0, shown = 1, y0; // холст сразу в полный рост: Safari растягивает уменьшенный слой в пиксели
         const seat = () => { const r = UI.mid(card); y0 = [r[0] - w * 0.32, r[1] - w * 0.52]; Object.assign(big.style, { width: full + 'px', height: full + 'px', left: y0[0] - full / 2 + 'px', top: y0[1] - full / 2 + 'px' }); };
-        const say = (t) => { chat.innerHTML = tx(t); if (!CALM) chat.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); Sound.sfx('msg'); }; say(msgs[0]); UI.measure(); await wait(CALM ? 0 : 560); seat(); UI.el.app.append(big); big.style.transform = `scale(${1 / MAX})`; if (!CALM) big.animate([{ transform: 'scale(0)' }, { transform: `scale(${1 / MAX})` }], { duration: 320, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+        const say = (t) => { chat.innerHTML = `<span>${tx(t)}</span>`; if (!CALM) chat.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); Sound.sfx('msg'); }; say(msgs[0]); UI.measure(); await wait(CALM ? 0 : 560); seat(); UI.el.app.append(big); big.style.transform = `scale(${1 / MAX})`; if (!CALM) big.animate([{ transform: 'scale(0)' }, { transform: `scale(${1 / MAX})` }], { duration: 320, easing: 'cubic-bezier(.3,1.5,.5,1)' });
         const grow = (k, sec = 0.5) => { seat(); const a = shown, cx = Stage.w / 2 - y0[0], cy = Stage.h * 0.40 - y0[1]; tween(CALM ? 0.01 : sec, (t) => { shown = lerp(a, k, t); const m = clamp((shown - 1) / 7); big.style.transform = `translate(${cx * m}px,${cy * m}px) scale(${shown / MAX})`; }, ease.back); };
         const res = await new Promise((done) => {
             more.addEventListener('click', () => { if (n >= K.length - 1) { UI.shake(row); say('«Ещё!» Больше некуда: осталась одна кнопка.'); return; } n++; Sound.sfx('cheek', n); Sound.tempo(1 + n * 0.24); buzz(20 + n * 10); grow(K[n]); say(msgs[n]); Stage.mood(n > 3 ? 'wow' : 'tired', 3); Stage.ham.v.sq = 1 + n * 0.35; if (n > 2) Stage.ham.arms(n > 4 ? 'hide' : 'push'); no.style.setProperty('--k', n / 6); no.classList.add('up'); if (n === K.length - 1) { more.classList.add('dim'); no.classList.add('hot'); } });
@@ -3370,7 +3387,7 @@ const Studio = (() => {
     }
     async function outro() {
         Task.stand(); Stage.setBase('happy'); Stage.burst('confetti', [0, 2.2, 0.6], 50); Sound.sfx('magic');
-        await UI.tell({ h: 'Щёки равны, композиция сошлась', p: `Четырнадцать запасов, ${Store.d.nuts > 13 ? 'и все с первой попытки' : Store.d.nuts > 4 ? `с первой попытки ${Store.d.nuts}` : 'по семь на сторону'}. Можно спать до весны, но на складе «Норки» нашёлся ещё один товар.`, btn: 'Что за товар?' }); Stage.setBase('n');
+        await UI.tell({ h: 'Щёки равны, композиция сошлась', p: `Четырнадцать запасов, ${Store.d.nuts > 13 ? 'и все с первой попытки' : Store.d.nuts > 4 ? `из них ${Store.d.nuts} с первой попытки` : 'по семь на сторону'}. Можно спать до весны, но на складе «Норки» нашёлся ещё один товар.`, btn: 'Что за товар?' }); Stage.setBase('n');
     }
     function enter(now) {
         const h = Stage.ham; UI.mood('studio'); Object.assign(Stage.S, { scene: 'studio', pod: 1, deco: 1 }); paint(Math.min(Store.d.R, 6), true); void now;
@@ -3553,7 +3570,7 @@ const Finale = (() => {
     /* Прижались друг к другу */
     function near() { const h = Stage.ham, m = Stage.mate; h.to.lean = 0.20; m.to.lean = -0.24; h.to.roll = -0.05; m.to.roll = 0.05; Stage.gaze[0] = 0.35; Stage.gaze2[0] = -0.45; }
 
-    const say = (n, big, small) => { n.innerHTML = tx(big) + (small ? `<small>${tx(small)}</small>` : ''); if (!CALM) n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380 }); };
+    const say = (n, big, small) => { n.innerHTML = `<span>${tx(big)}</span>` + (small ? `<small>${tx(small)}</small>` : ''); if (!CALM) n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380 }); };
 
     /* ---------- спил ---------- */
     async function present() {
@@ -3644,11 +3661,11 @@ const Finale = (() => {
     async function gift() {
         const d = Store.d; d.done = true; Store.save(); Stage.view('pair', {}); Stage.setBase('happy'); Stage.setBase('happy', Stage.mate);
         const body = el('div', 'pg', ticket()), acts = el('div', 'stepper'), keep = el('button', 'btn', tx('Сохранить на память')), again = el('button', 'link', tx('Сыграть ещё раз')); keep.type = again.type = 'button'; acts.append(keep, again); body.append(acts);
-        await UI.page({ h: 'Заказ прибыл. Покажи этот экран мужу', body, cls: 'tight' }); Sound.sfx('cash');
+        await UI.page({ h: 'Заказ прибыл. Покажи этот экран мужу', body, cls: 'tight', hold: 1000 }); Sound.sfx('cash');
         $$('.ticket i', body).forEach((n, i) => { if (!CALM) n.animate([{ opacity: 0, transform: 'translateY(-26px) scale(1.5)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 350 + i * 190, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' }); setTimeout(() => Sound.sfx('right', i), 380 + i * 190); });
         let pic = null; setTimeout(() => { try { pic = souvenir(); pic.toBlob((b) => { pic.blob = b; }, 'image/jpeg', 0.93); } catch (e) { console.error(e); } }, 1600);
         keep.addEventListener('click', () => { Sound.sfx('shutter'); Husband.save(pic || (pic = souvenir()), 'za-obe-scheki.jpg'); });
-        again.addEventListener('click', () => { Store.reset(); location.reload(); });
+        UI.sure(again, 'Точно с самого начала?').then(() => { Store.reset(); location.reload(); });
         for (;;) { await wait(rnd(1600, 3000)); if (!document.hidden) Stage.burst('heart', [rnd(-0.3, 0.3), 2.1, 0.8], 1); }
     }
     /* Открытка на память: снимок сцены и код */
