@@ -54,6 +54,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #snd svg { width: 34px; height: 34px; padding: 5px; border-radius: 50%; background: rgba(255, 255, 255, .86); box-shadow: 0 2px 5px rgba(20, 48, 60, .28); fill: #14302a; stroke: #14302a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #snd .wave, #snd .mute { fill: none; }
 #snd[aria-pressed=true] .mute, #snd[aria-pressed=false] .wave { display: none; }
+#snd.talk .wave { animation: talk .55s ease-in-out infinite alternate; }
+@keyframes talk { to { stroke-width: 3; opacity: .55; } }
 
 /* ---------- панель ---------- */
 #panel { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; max-height: 78%; background: var(--panel); visibility: hidden; transition: background .4s; }
@@ -81,6 +83,9 @@ h2.big { font-size: 33px; line-height: 1.05; }
 .btn { min-height: 54px; padding: 12px 24px; border-radius: var(--r); background: var(--accent); color: var(--on); font-size: 19px; line-height: 1.2; font-weight: 720; font-variation-settings: 'FLAR' var(--flar), 'VOLM' var(--volm); box-shadow: 0 1.5px 0 rgba(255, 255, 255, .28) inset, 0 5px 12px rgba(20, 30, 40, .20); transition: transform .12s, box-shadow .12s, opacity .2s; }
 .btn:active { transform: translateY(2px) scale(.99); box-shadow: 0 1px 4px rgba(20, 30, 40, .25); }
 .btn[disabled] { opacity: .4; pointer-events: none; }
+/* рассказчик договорил страницу: кнопка дважды кивает */
+.btn.go { animation: go .62s .15s cubic-bezier(.3, .7, .3, 1) 2; }
+@keyframes go { 45% { transform: scale(1.035); } }
 .btn.alt { background: var(--soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
 .link { min-height: 44px; padding: 8px 14px; color: var(--mute); font-size: 16px; font-weight: 550; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; align-self: center; }
 
@@ -256,7 +261,8 @@ h2.big { font-size: 33px; line-height: 1.05; }
 .diary dd { margin: 0; font-weight: 640; }
 .diary p { margin-top: 11px; }
 .diary .by { font-size: 15px; color: #7a6e55; text-align: right; }
-.diary p { transition: opacity .25s; }
+.diary p, .diary dt, .diary dd { transition: opacity .35s; }
+.diary.read :is(p, dt, dd):not(.lit) { opacity: .34; }
 .diary.done p { opacity: .30; }
 .stamp { position: absolute; right: 12px; bottom: 40px; padding: 7px 14px 8px; border: 4px solid #c2321f; border-radius: 9px; color: #c2321f; mix-blend-mode: multiply; text-align: center; transform: rotate(-12deg); line-height: 1; }
 .stamp b { display: block; font-size: 27px; font-weight: 880; letter-spacing: -.01em; }
@@ -301,7 +307,8 @@ h2.big { font-size: 33px; line-height: 1.05; }
     <p id="turn">Поверни телефон, щёки не&nbsp;помещаются</p>
 </div>
 <noscript><p style="padding:24px;font:18px sans-serif">Хомушке нужен включённый JavaScript.</p></noscript>
-<script>/*
+<script>const PACKS = {"finale": "585a0740", "forest": "5f530ff5", "husband": "874dacb0", "intro": "6a556cc7", "studio": "8b886c55"};
+/*
  * Всё личное лежит здесь. Страница публичная: только имя, домашнее прозвище и код подарка.
  */
 const CONFIG = {
@@ -1426,7 +1433,7 @@ const Hams = (() => {
             this.v = { L: 0, R: 0, sq: 0, lean: 0 };
             this.to = { L: 0, R: 0, yaw: 0, pitch: 0, roll: 0, sq: 0, lean: 0, aL: 'rest', aR: 'rest' };
             this.mood = 'n'; this.t = rnd(0, 9); this.blinkT = 1.5; this.blink = 0; this.glance = [0, 0]; this.glanceT = 2; this.chew = 0; this.twitch = 0; this.hop = 0; this.hold = null;
-            this.touch = [0, 0, 0, 0]; this.touchD = [0, 0, 0, 0]; this.still = false; this.lookK = 1; this.base = 'n'; this.moodT = 0;
+            this.touch = [0, 0, 0, 0]; this.touchD = [0, 0, 0, 0]; this.still = false; this.says = false; this.talk = 0; this.lookK = 1; this.base = 'n'; this.moodT = 0;
             this.frame();
         }
 
@@ -1449,7 +1456,7 @@ const Hams = (() => {
             const m = this.mood, shut = m === 'happy' || m === 'sleep' || m === 'love' ? 0 : m === 'sly' ? 0.52 : m === 'tired' ? 0.62 : 1;
             c.open = damp(c.open, shut, 16, dt);
             c.big = damp(c.big, m === 'wow' ? 1.13 : 1, 12, dt);
-            c.jaw = damp(c.jaw, m === 'wow' ? 0.9 : m === 'love' ? 0.55 : 0, 14, dt);
+            c.jaw = this.says ? damp(c.jaw, this.talk * 0.95, 32, dt) : damp(c.jaw, m === 'wow' ? 0.9 : m === 'love' ? 0.55 : 0, 14, dt); // говорит — рот открыт по громкости голоса
             c.ear = damp(c.ear, m === 'sad' || m === 'tired' ? 1 : m === 'wow' ? -0.35 : 0, 8, dt);
             for (const s of ['aL', 'aR']) { const q = typeof g[s] === 'string' ? POSE[g[s]] : g[s]; for (let i = 0; i < 3; i++) c[s][i] = damp(c[s][i], q[i], 11, dt); }
             this.chew = Math.max(0, this.chew - dt);
@@ -2310,9 +2317,11 @@ const Items = (() => {
  * финал — «Вальс цветов». Музыка в общественном достоянии, аранжировка своя.
  */
 const Sound = (() => {
-    let ac = null, master, mus, fxb, rev, comp, noiseBuf, on = true, tr = null, timer = 0, rate = 1;
+    let ac = null, master, mus, fxb, rev, comp, noiseBuf, low, vox, on = true, tr = null, timer = 0, rate = 1;
     /* Громкость дорожек: выровнены по среднему уровню, а не по пикам */
     const LEVEL = { plum: 1.7, studio: 0.85, king: 1.1, waltz: 1.1 };
+    /* Голос и то, насколько тише под ним всё остальное */
+    const VOX = 1, DUCK = 0.34;
     const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
     const midi = (n) => { const m = /^([A-G])(#?)(-?\d)$/.exec(n); return STEP[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) + 1) * 12; };
     const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -2334,7 +2343,9 @@ const Sound = (() => {
         for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len, k = lerp(0.75, 0.12, t); lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - t, 2.8); } }
         rev.buffer = ir;
         const wet = ac.createGain(); wet.gain.value = 0.5;
-        rev.connect(wet); wet.connect(comp); mus.connect(comp); fxb.connect(comp); comp.connect(master); master.connect(lim); lim.connect(soft); soft.connect(ac.destination);
+        // голос идёт мимо общего сжатия, а музыка и эффекты под ним притихают
+        low = ac.createGain(); vox = ac.createGain(); vox.gain.value = VOX; low.connect(master); vox.connect(master);
+        rev.connect(wet); wet.connect(comp); mus.connect(comp); fxb.connect(comp); comp.connect(low); master.connect(lim); lim.connect(soft); soft.connect(ac.destination);
         noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
         ac.resume();
         if (tr) { tr.t = ac.currentTime + 0.12; run(); }
@@ -2482,9 +2493,130 @@ const Sound = (() => {
     };
     function sfx(name, a) { if (!ac || !on || ac.state !== 'running') return; try { FX[name](ac.currentTime + 0.005, a); } catch (e) { /* звук не важнее игры */ } }
     function toggle(v) { on = v === undefined ? !on : v; if (ac) { master.gain.cancelScheduledValues(ac.currentTime); master.gain.linearRampToValueAtTime(on ? 0.9 : 0.0001, ac.currentTime + 0.12); } return on; }
+    function duck(v) { if (!ac) return; const t = ac.currentTime; low.gain.cancelScheduledValues(t); low.gain.setTargetAtTime(v ? DUCK : 1, t, v ? 0.09 : 0.35); }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) ac.suspend(); else ac.resume(); } });
 
-    return { start, music, sfx, toggle, tempo: (r) => { rate = r; }, tracks: T, midi, get on() { return on; }, get ctx() { return ac; }, get track() { return tr && tr.name; } };
+    return { start, music, sfx, toggle, duck, tempo: (r) => { rate = r; }, tracks: T, midi, get on() { return on; }, get ctx() { return ac; }, get vox() { return vox; }, get track() { return tr && tr.name; } };
+})();
+
+/*
+ * Озвучка. Реплика ищется по тексту, который виден на экране; ключи с @ только звучат.
+ * Записи лежат рядом, в audio/<набор>.js, и подключаются обычным <script>: так они работают и на сайте, и с диска.
+ * Перечень наборов с отпечатками содержимого (PACKS) вставляет build.py. Набор не пришёл или звук выключен —
+ * игра идёт как раньше, молча: текст на экране остаётся всегда.
+ */
+const Voice = (() => {
+    const all = typeof PACKS === 'undefined' ? {} : PACKS, ORDER = ['intro', 'forest', 'studio', 'husband', 'finale'];
+    const clips = {}, got = {}, ready = new Map(), log = { said: new Set(), miss: new Set() }; // клип: { a: mp3 в base64, s: секунды, w: кто говорит, t: метки слов }
+    let list = [], cur = null, turn = 0, ends = [], meter = null, wave = null, each = null, last = '', way = 0, chapter = 'intro', line = Promise.resolve(), dec = null;
+    globalThis.PACK = (d) => { Object.assign(clips, d); };
+
+    /* ---------- загрузка ---------- */
+    function load(name) {
+        if (!all[name]) return Promise.resolve();
+        return got[name] || (got[name] = new Promise((done) => {
+            const go = (left) => {
+                const s = el('script'); s.src = `audio/${name}.js?${all[name]}`;
+                s.onload = () => { s.remove(); done(); };
+                s.onerror = () => { s.remove(); if (left) setTimeout(() => go(left - 1), 1500); else { delete got[name]; done(); } };
+                document.head.append(s);
+            };
+            go(2);
+        }));
+    }
+    /* Главы едут по одной, начиная с текущей: на медленной связи нужное приходит первым */
+    function from(name) {
+        chapter = name;
+        for (const n of ORDER.slice(ORDER.indexOf(name))) { way++; line = line.then(() => (Sound.on ? load(n) : 0)).then(() => { way--; }); }
+    }
+    /* mp3 → звук. «Заочный» контекст работает и до первого касания */
+    const decode = (b64) => new Promise((done) => {
+        try {
+            const s = atob(b64), a = new Uint8Array(s.length), C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+            for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i);
+            dec = dec || new C(1, 1, 44100);
+            const p = dec.decodeAudioData(a.buffer, done, () => done(null)); if (p && p.catch) p.catch(() => done(null));
+        } catch (e) { done(null); }
+    });
+    function warm(k) {
+        if (!clips[k]) return Promise.resolve(null);
+        if (!ready.has(k)) { ready.set(k, decode(clips[k].a)); if (ready.size > 10) ready.delete(ready.keys().next().value); }
+        return ready.get(k);
+    }
+
+    /* ---------- очередь ---------- */
+    function cut() {
+        if (!cur) return;
+        const { s, g, end } = cur, t = s.context.currentTime;
+        cur = null; s.onended = null; g.gain.setTargetAtTime(0, t, 0.025); s.stop(t + 0.14); end();
+    }
+    const lamp = (v) => { Sound.duck(v); UI.el.snd.classList.toggle('talk', v); };
+    function finish() { list = []; each = null; lamp(false); const e = ends; ends = []; e.forEach((f) => f()); }
+    function stop() { turn++; cut(); finish(); }
+
+    const play = (k, b, my) => new Promise((end) => {
+        const ac = Sound.ctx, s = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime + 0.02;
+        if (!meter || meter.context !== ac) { meter = ac.createAnalyser(); meter.fftSize = 1024; wave = new Uint8Array(1024); meter.connect(Sound.vox); }
+        s.buffer = b; s.connect(g); g.connect(meter);
+        // звонок или блокировка экрана могут остановить звук без события: не ждём вечно
+        const guard = setInterval(() => { if (ac.state === 'running' && ac.currentTime > t0 + b.duration + 0.6) go(); }, 500);
+        const go = () => { clearInterval(guard); if (cur && cur.s === s) cur = null; end(); };
+        cur = { s, g, t0, till: t0 + b.duration, end: go, k }; s.onended = go; lamp(true); s.start(t0); log.said.add(k);
+        if (each && my === turn) each(k);
+    });
+    async function run(my, pause) {
+        if (pause) await wait(pause);
+        // до первого касания браузер молчит: немного подождём, пока он разрешит звук
+        for (let n = 0; n < 30 && my === turn && !(Sound.ctx && Sound.ctx.state === 'running'); n++) await wait(100);
+        while (list.length && my === turn) {
+            const k = list[0];
+            for (let n = 0; n < 80 && !clips[k] && way && my === turn; n++) await wait(100); // набор ещё в пути: подхватим, если страницу не перелистнут
+            const b = my === turn && Sound.ctx && Sound.ctx.state === 'running' ? await warm(k) : null;
+            if (my !== turn) return;
+            if (b) {
+                if (last) await wait(clips[last] && clips[last].w === clips[k].w ? 160 : 320); // вдох между репликами
+                if (my !== turn) return;
+                await play(k, b, my); last = k;
+                if (my !== turn) return;
+            } else if (!clips[k]) log.miss.add(k);
+            list.shift(); if (list[0]) warm(list[0]);
+        }
+        if (my === turn) finish();
+    }
+
+    /* Сказать реплики подряд, прервав прежние. pause — сколько мс подождать, onEach — что звучит сейчас */
+    function say(keys, pause = 0, onEach = null) {
+        stop(); if (!Sound.on) return;
+        list = [].concat(keys).filter(Boolean); each = onEach; last = '';
+        if (list.length) run(turn, pause);
+    }
+    /* То же, но начатую короткую реплику дать договорить */
+    function next(keys, pause = 0, onEach = null) {
+        const left = cur && Sound.ctx ? cur.till - Sound.ctx.currentTime : 0;
+        if (!Sound.on || left <= 0.05 || left > 2.6) { say(keys, pause, onEach); return; }
+        const my = turn; list = [list[0]]; ends.push(() => { if (my === turn) say(keys, 220, onEach); });
+    }
+    /* Договорено или прервано, но не позже чем через max мс. Записи ещё нет — игра её почти не ждёт */
+    const done = (max = 9000) => (list.length ? Promise.race([new Promise((r) => { ends.push(r); }), wait(clips[list[0]] ? max : Math.min(max, 1500))]) : Promise.resolve());
+    /* Пауза не короче min, а если рассказчик ещё говорит, то до конца реплики */
+    const rest = (min, max = 9000) => Promise.all([wait(min), done(max)]);
+
+    return {
+        load, from, say, next, stop, done, rest, log,
+        /* Звук включили посреди игры: записи могли ещё не загружаться */
+        again: () => from(chapter),
+        clip: (k) => clips[k] || null,
+        warm: (k) => { if (Sound.on) warm(k); },
+        get busy() { return list.length > 0; },
+        get who() { return cur && clips[cur.k] ? clips[cur.k].w : ''; },
+        get key() { return cur ? cur.k : ''; },
+        /* Громкость голоса прямо сейчас, 0…1: по ней шевелится рот */
+        get level() {
+            if (!cur || !meter) return 0;
+            meter.getByteTimeDomainData(wave); let s = 0; for (let i = 0; i < wave.length; i += 2) { const v = (wave[i] - 128) / 128; s += v * v; }
+            return clamp(Math.sqrt((s * 2) / wave.length) * 4.2);
+        },
+    };
 })();
 
 /*
@@ -2494,7 +2626,7 @@ const Sound = (() => {
 const Stage = (() => {
     /* Уровни качества: плотность пикселей и число слоёв меха */
     const LV = [[2, 26], [2, 20], [1.7, 18], [1.45, 15], [1.2, 13], [1, 10]];
-    const S = { scene: 'forest', night: 0, tree: 0, snow: 1, sprigs: 1, deco: 1, pod: 1, wide: 1, bird: true, solo: '' }; // solo: в кадре только 'ham' или 'mate'
+    const S = { scene: 'forest', night: 0, tree: 0, snow: 1, sprigs: 1, deco: 1, pod: 1, wide: 1, bird: true, solo: '', talk: 0 }; // solo: в кадре только 'ham' или 'mate'; talk: рот наблюдателя движется под голос рассказчика
     const SHOT = {
         full: { cy: 1.06, s: 2.42, w: 2.45, el: 0.10, az: 0, anchor: 0.62, pad: [8, 16] },
         peek: { cy: 1.50, s: 1.22, w: 1.95, cheeks: 0.30, el: 0.05, az: 0, anchor: 1, pad: [2, 0], paws: 1 },
@@ -2510,14 +2642,14 @@ const Stage = (() => {
 
     async function init(step) {
         app = $('#app'); cv = $('#gl');
+        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); on = false; });
+        cv.addEventListener('webglcontextrestored', () => location.reload());
         if (!Gfx.init(cv)) return false;
         [Gfx.maxDpr, Gfx.shells] = LV[lvl];
         size();
         new ResizeObserver(size).observe(app);
         await World.build(step);
         ham = new Hams.Hamster();
-        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); on = false; });
-        cv.addEventListener('webglcontextrestored', () => location.reload());
         pointer();
         return true;
     }
@@ -2665,6 +2797,7 @@ const Stage = (() => {
             if (h.still) continue;
             if (near) { const [hx, hy] = Gfx.project(h.world([0, 1.4, 0.4])); h.look(((finger.x - hx) / W) * 2.1, ((hy - finger.y) / H) * 2.0); } else { const g = h === ham ? gaze : gaze2; h.look(g[0], g[1]); }
         }
+        const who = Voice.who, loud = who ? Voice.level : 0; ham.says = who === 'h'; ham.talk = loud; if (mate) { mate.says = !!S.talk && who === 'n'; mate.talk = loud; }
         ham.update(dt); ham.frame(); if (mate) { mate.update(dt); mate.frame(); }
         aim(dt);
         Gfx.env.spheres = S.solo === 'mate' ? mate.shadow() : mate && S.solo !== 'ham' ? [...ham.shadow().slice(0, 4), ...mate.shadow().slice(0, 4)] : ham.shadow();
@@ -2715,7 +2848,7 @@ const UI = (() => {
         for (const k of ['app', 'panel', 'over', 'bar', 'fx', 'wipe', 'slots', 'snd']) q[k] = $('#' + k);
         q.in = $('.in', q.panel);
         const ro = new ResizeObserver(measure); ro.observe(q.app); ro.observe(q.panel);
-        q.snd.addEventListener('click', () => { Sound.start(); const v = Sound.toggle(); Store.d.sound = v; Store.save(); sound(); Sound.sfx('tap'); });
+        q.snd.addEventListener('click', () => { Sound.start(); const v = Sound.toggle(); Store.d.sound = v; Store.save(); sound(); Sound.sfx('tap'); if (v) Voice.again(); else Voice.stop(); });
         sound();
         // первый же палец включает звук: браузеры не дают играть без касания
         const first = () => { if (!Sound.ctx || Sound.ctx.state !== 'running') Sound.start(); }; // и возвращает его после звонка
@@ -2730,13 +2863,17 @@ const UI = (() => {
     function mood(m) { q.app.dataset.mood = m; $('meta[name=theme-color]').content = { forest: '#8fb6cf', studio: '#f6a7b9', night: '#0a1a33' }[m]; }
 
     /* ---------- панель ---------- */
-    /* o: { h, p, body, btn, cls, hold } → отдаёт узлы страницы. hold: сколько ещё мс экран не реагирует на нажатия */
+    /* o: { h, p, body, btn, hint, cls, hold } → отдаёт узлы страницы. hold: сколько ещё мс экран не реагирует на нажатия.
+       Голос находится по тексту: «заголовок | абзац | подсказка». Иначе — v: свой ключ или несколько, '' — молча;
+       next: дать договорить прежнюю реплику; once: второй раз не повторять; each: что звучит сейчас */
     async function page(o) {
+        let v = o.v !== undefined ? o.v : [o.h, ...[].concat(o.p || []), o.hint].filter(Boolean).join(' | '); if (o.once && Voice.log.said.has(v)) v = '';
+        if (!o.next) Voice.stop();
         const was = q.panel.classList.contains('on'), from = q.panel.offsetHeight, box = el('div', `pg ${o.cls || ''}`);
         if (o.h) box.append(el('h2', o.big ? 'big' : '', tx(o.h)));
         if (o.p) for (const s of [].concat(o.p)) box.append(el('p', 'note', tx(s)));
         if (o.body) box.append(o.body);
-        const hint = el('p', 'hint'); hint.setAttribute('role', 'status'); if (o.hint !== undefined) { hint.textContent = NBSP; box.append(hint); }
+        const hint = el('p', 'hint'); hint.setAttribute('role', 'status'); if (o.hint !== undefined) { hint.innerHTML = o.hint ? tx(o.hint) : NBSP; box.append(hint); }
         let btn = null; if (o.btn) { btn = el('button', 'btn', tx(o.btn)); btn.type = 'button'; box.append(btn); }
         if (was && q.in.firstChild) { q.in.firstChild.classList.add('out'); await wait(130); }
         q.in.replaceChildren(box); q.panel.scrollTop = 0; born = performance.now() + (o.hold || 0);
@@ -2745,7 +2882,8 @@ const UI = (() => {
         if (!was) { q.panel.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: CALM ? 1 : 520, easing: 'cubic-bezier(.2,.9,.25,1)' }); Sound.sfx('paper'); }
         else if (Math.abs(from - to) > 2) q.panel.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: CALM ? 1 : 300, easing: 'cubic-bezier(.3,.8,.3,1)' });
         [...box.children].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: CALM ? 1 : 340, delay: CALM ? 0 : 60 + i * 55, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
-        return { box, btn, hint, say: (s, bad) => { hint.innerHTML = tx(s); hint.classList.toggle('bad', !!bad); if (!CALM) hint.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); } };
+        if (v.length) { (o.next ? Voice.next : Voice.say)(v, 160, o.each); if (btn && Voice.clip([].concat(v)[0])) Voice.done(40000).then(() => btn.classList.add('go')); } // договорил — кнопка зовёт дальше
+        return { box, btn, hint, say: (s, bad, key = s) => { if (key) Voice.say(key, 60); hint.innerHTML = tx(s); hint.classList.toggle('bad', !!bad); if (!CALM) hint.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); } };
     }
     const click = (b) => new Promise((r) => { b.addEventListener('click', () => { Sound.sfx('tap'); r(); }, { once: true }); });
     /* Кнопка, которая переспрашивает: срабатывает со второго осознанного нажатия. Двойной тап не в счёт */
@@ -2758,6 +2896,7 @@ const UI = (() => {
     });
     async function tell(o) { const pg = await page({ btn: 'Дальше', ...o }); await click(pg.btn); return pg; }
     async function close() {
+        Voice.stop();
         if (!q.panel.classList.contains('on')) return;
         await q.panel.animate([{ transform: 'none' }, { transform: 'translateY(105%)' }], { duration: CALM ? 1 : 300, easing: 'cubic-bezier(.5,0,.8,.4)' }).finished;
         q.panel.classList.remove('on'); q.in.replaceChildren(); measure();
@@ -2775,7 +2914,7 @@ const UI = (() => {
                 if (v.node) { b.append(v.node); b.setAttribute('aria-label', v.label || `Вариант ${i + 1}`); if (v.cap) b.append(el('span', 'cap', tx(v.cap))); } else b.innerHTML = `<span>${tx(v.t)}</span>`;
                 b.addEventListener('click', () => {
                     if (over || wrong.includes(i)) return;
-                    if (v.ok) { over = true; b.classList.add('yes'); Sound.sfx('right', tries); buzz(15); setTimeout(() => done({ tries, i, at: mid(b), pg, v }), 420); return; }
+                    if (v.ok) { over = true; Voice.stop(); b.classList.add('yes'); Sound.sfx('right', tries); buzz(15); setTimeout(() => done({ tries, i, at: mid(b), pg, v }), 420); return; }
                     tries++; wrong.push(i); b.classList.add('no'); b.setAttribute('aria-disabled', 'true'); shake(b); Sound.sfx('wrong'); Stage.mood(v.mood || 'sad', 1.8); pg.say(v.say, true); measure();
                 });
                 box.append(b);
@@ -2806,7 +2945,7 @@ const UI = (() => {
 
     /* Три листа бумаги закрывают экран, под ними меняется сцена */
     async function wipe(cols, mid_) {
-        const s = [...q.wipe.children]; q.wipe.hidden = false; Sound.sfx('whoosh');
+        const s = [...q.wipe.children]; Voice.stop(); q.wipe.hidden = false; Sound.sfx('whoosh');
         s.forEach((n, i) => { n.style.background = cols[i % cols.length]; });
         const d = CALM ? 1 : 460, e = 'cubic-bezier(.6,0,.2,1)';
         await Promise.all(s.map((n, i) => n.animate([{ transform: `translateY(112%) rotate(${i % 2 ? -3 : 3}deg)` }, { transform: 'none' }], { duration: d, delay: i * 90, easing: e, fill: 'both' }).finished));
@@ -2840,7 +2979,7 @@ const Task = {
         const list = side === 'L' ? Items.LEFT : Items.RIGHT, d = Store.d;
         d[side] = i + 1; if (!tries) d.nuts++; Store.save();
         Stage.view('full');
-        const pg = await UI.page({ h: out.h, p: out.p, btn: out.btn || 'Дальше' });
+        const pg = await UI.page({ h: out.h, p: out.p, v: out.v, btn: out.btn || 'Дальше', next: true });
         const go = UI.click(pg.btn);
         await Stage.feed(list[i], side, i + 1, at, out.o);
         UI.slots(side, i + 1, true);
@@ -2980,7 +3119,7 @@ const Intro = (() => {
         Stage.view('title', {}, true); Stage.paint(0.016);
         const tag = el('div', 'stake', `<b>${esc(CONFIG.nick)}</b><i class="lat">Mesocricetus veronicae</i>`); let d, seen = '';
         const pile = () => { if (d) d.c.remove(); d = drift(n); tag.style.left = d.tagAt[0] + 'px'; tag.style.top = d.tagAt[1] + 'px'; seen = Stage.w + 'x' + Stage.h; }; pile(); n.append(tag);
-        const cta = el('p', 'cta', `${tx('Кто-то сопит под сугробом. Потри снег пальцем')}<small>${tx('Со звуком веселее')}</small>`); n.append(cta);
+        const cta = el('p', 'cta', `${tx('Кто-то сопит под сугробом. Потри снег пальцем')}<small>${tx('Включи звук: дальше расскажут вслух')}</small>`); n.append(cta);
         if (first) await first();
         let last = null, k = 0, snd = 0;
         await new Promise((done) => {
@@ -2998,7 +3137,7 @@ const Intro = (() => {
             const off = () => { clearInterval(again_); n.removeEventListener('pointerdown', down); n.removeEventListener('pointermove', slide); n.removeEventListener('pointerup', up); };
             n.addEventListener('pointerdown', down); n.addEventListener('pointermove', slide); n.addEventListener('pointerup', up);
         });
-        Sound.start(); Sound.sfx('shake'); puff.set(1);
+        Sound.start(); Sound.sfx('shake'); puff.set(1); Voice.say('@wake', 450);
         for (let i = 0; i < 9; i++) Stage.burst('snow', [rnd(-0.8, 0.8), rnd(0.2, 1.7), 0.9], 9, { size: 1.5 });
         d.c.style.pointerEvents = 'none'; d.c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(46px)' }], { duration: 520, easing: 'ease-in', fill: 'forwards' });
         cta.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); tag.animate([{ transform: 'rotate(5deg)' }, { transform: 'translateY(60px) rotate(38deg)', opacity: 0 }], { duration: 480, easing: 'ease-in', fill: 'forwards' });
@@ -3056,8 +3195,7 @@ const Forest = (() => {
             const b = el('button', 'cell'); b.type = 'button'; b.setAttribute('aria-label', 'Дерево без таблички'); const c = Trees.make(q.k, hgt * q.h * q.w * 2, hgt * q.h * 2, q.seed); c.style.height = hgt * q.h + 'px'; b.append(c, el('span', 'peg')); dio.append(b); return { ...q, b, peg: b.lastChild, ok: false };
         });
         Task.peek();
-        const pg = await UI.page({ h: 'Метель сорвала в дендрарии таблички. Развесь обратно', body: box, hint: '' });
-        pg.say('Листьев не будет до мая, так что по силуэту.');
+        const pg = await UI.page({ h: 'Метель сорвала в дендрарии таблички. Развесь обратно', body: box, hint: 'Листьев не будет до мая, так что по силуэту.' });
         let left = 4, tries = 0, sel = null;
         const end = await new Promise((done) => {
             const put = (tag, q, cell) => {
@@ -3118,8 +3256,9 @@ const Forest = (() => {
                 next -= dt;
                 if (next < 0 && got < need) {
                     if (!bag.length) bag = shuffle(['maple', 'maple', 'maple', 'ash', 'linden', 'elm', 'birch']);
-                    const k = list.length || got || tries ? bag.pop() : 'maple', topY = Stage.unproject(Stage.w / 2, UI.top(), 0.75)[1];
-                    list.push({ k, x: rnd(-1.2, 1.2), y: topY + 0.35, v: rnd(0.75, 1.0) * sp, r: rnd(-0.5, 0.5), w: rnd(0, 6), sp: k === 'maple' ? rnd(7, 10) : k === 'ash' ? rnd(4, 6) : rnd(1.5, 3), a: 1 }); next = rnd(0.62, 0.9) / sp; sp = Math.min(1.55, sp + 0.018);
+                    // пока правила читают вслух, падает только клён и пореже: лишнее появится, когда уже ясно, что ловить
+                    const rules = Voice.key.startsWith('Лови'), k = (list.length || got || tries) && !rules ? bag.pop() : 'maple', topY = Stage.unproject(Stage.w / 2, UI.top(), 0.75)[1];
+                    list.push({ k, x: rnd(-1.2, 1.2), y: topY + 0.35, v: rnd(0.75, 1.0) * sp, r: rnd(-0.5, 0.5), w: rnd(0, 6), sp: k === 'maple' ? rnd(7, 10) : k === 'ash' ? rnd(4, 6) : rnd(1.5, 3), a: 1 }); next = rnd(0.62, 0.9) * (rules ? 1.8 : 1) / sp; sp = Math.min(1.55, sp + 0.018);
                 }
                 for (let i = list.length - 1; i >= 0; i--) {
                     const q = list[i]; q.w += dt * q.sp;
@@ -3128,7 +3267,7 @@ const Forest = (() => {
                     if (near) {
                         q.done = true; q.a = 0; h.v.sq = 1.4;
                         if (q.k === 'maple') { got++; dots.children[got - 1].className = 'on'; Sound.sfx('tick', got * 2); Sound.sfx('cheek', got); h.chew = 0.35; h.to.L = clamp(got * 0.018); Stage.burst('spark', [q.x, q.y, 1], 7); Stage.setBase('happy'); clearTimeout(run); run = setTimeout(() => Stage.setBase('wow'), 420); if (got === need) setTimeout(() => done([sx, sy]), 450); }
-                        else { tries++; const n = (seen[q.k] = (seen[q.k] || 0) + 1); UI.fly(say[q.k][Math.min(n - 1, 1)], sx, Math.min(sy, Gfx.project([h.pos[0], 2.3, 0.4])[1]) - 26); Sound.sfx('wrong'); Stage.mood('sad', 0.8); Stage.burst('snow', [q.x, q.y, 1], 5); }
+                        else { tries++; const n = (seen[q.k] = (seen[q.k] || 0) + 1); const word = say[q.k][Math.min(n - 1, 1)]; if (!Voice.busy) Voice.say(word); UI.fly(word, sx, Math.min(sy, Gfx.project([h.pos[0], 2.3, 0.4])[1]) - 26); Sound.sfx('wrong'); Stage.mood('sad', 0.8); Stage.burst('snow', [q.x, q.y, 1], 5); }
                     }
                     if (q.y < 0.06) { q.done = true; q.a -= dt * 1.4; }
                     if (q.a <= 0) { list.splice(i, 1); continue; }
@@ -3165,7 +3304,7 @@ const Forest = (() => {
         Task.peek();
         const size = Math.round(Math.min(Stage.w - 40, Stage.h * 0.40, 330)), sl = Flora.slice(size, w, 9, 3), wrap = el('div', 'slice'), over = el('canvas'), eye = el('canvas', 'loupe'); sl.c.style.width = sl.c.style.height = size + 'px'; wrap.style.width = wrap.style.height = size + 'px';
         over.width = over.height = size * 2; eye.width = eye.height = 264; eye.hidden = true; wrap.append(sl.c, over, eye); const x = over.getContext('2d'), z = eye.getContext('2d'); x.scale(2, 2);
-        const pg = await UI.page({ h: 'Найди год, который дался дереву труднее всего', body: wrap, hint: '' }); pg.say('Веди пальцем по кольцам, лупа поможет.');
+        const pg = await UI.page({ h: 'Найди год, который дался дереву труднее всего', body: wrap, hint: 'Веди пальцем по кольцам, лупа поможет.' });
         let tries = 0;
         const mark = (i, c, lw = 2.4) => { x.clearRect(0, 0, size, size); if (i < 0 || i >= n) return; x.strokeStyle = c; x.lineWidth = lw; sl.ring(x, i); x.stroke(); };
         const at = await new Promise((done) => {
@@ -3176,7 +3315,7 @@ const Forest = (() => {
                 end: (dx, dy, e) => {
                     eye.hidden = true; if (cur >= n || cur < 0) return mark(-1);
                     if (Math.abs(cur - bad) <= 1) { fin = true; mark(bad, '#cf3425', 3.4); Sound.sfx('right'); done(UI.mid(wrap)); return undefined; }
-                    tries++; Sound.sfx('wrong'); Stage.mood('sad', 1.2); UI.shake(wrap); pg.say(tries > 2 ? 'Подсказка: ищи примерно посередине между сердцевиной и корой.' : pick([`Год ${cur + 1}-й был сытый, кольцо широкое. Ищи самое тесное.`, `В ${cur + 1}-й год дерево отъедалось. Нужен голодный.`]), true); return undefined;
+                    tries++; Sound.sfx('wrong'); Stage.mood('sad', 1.2); UI.shake(wrap); pg.say(...(tries > 2 ? ['Подсказка: ищи примерно посередине между сердцевиной и корой.', true] : tries > 1 ? [`В ${cur + 1}-й год дерево отъедалось. Нужен голодный.`, true, '@fat2'] : [`Год ${cur + 1}-й был сытый, кольцо широкое. Ищи самое тесное.`, true, '@fat1'])); return undefined;
                 },
             });
         });
@@ -3198,12 +3337,12 @@ const Forest = (() => {
     /* 7. Кто это? Правильны все ответы */
     async function veronica() {
         Task.peek();
-        const c = Flora.veronica(240), pic = el('div', 'herb'); c.style.width = clamp(Stage.h * 0.25, 130, 200) + 'px'; c.style.height = 'auto'; pic.append(c, el('span', '', 'Нашлась под снегом, цветёт не по сезону'));
+        const c = Flora.veronica(240), pic = el('div', 'herb'), h = 'Последняя находка. Кто это?', cap = 'Нашлась под снегом, цветёт не по сезону'; c.style.width = clamp(Stage.h * 0.25, 130, 200) + 'px'; c.style.height = 'auto'; pic.append(c, el('span', '', cap));
         const box = el('div', ''); box.append(pic);
         const r = await new Promise(async (done) => {
             const o = el('div', 'opts'); box.append(o);
-            await UI.page({ h: 'Последняя находка. Кто это?', body: box });
-            for (const t of ['Вероника', 'Самая красивая в дендрарии', 'Это же я']) { const b = el('button', 'opt', `<span>${tx(t)}</span>`); b.type = 'button'; b.addEventListener('click', () => { $$('.opt', o).forEach((n) => n.classList.add('yes')); Sound.sfx('right', 2); setTimeout(() => done(UI.mid(c)), 750); }, { once: true }); o.append(b); }
+            await UI.page({ h, body: box, v: `${h} | ${cap}` });
+            for (const t of ['Вероника', 'Самая красивая в дендрарии', 'Это же я']) { const b = el('button', 'opt', `<span>${tx(t)}</span>`); b.type = 'button'; b.addEventListener('click', () => { Voice.stop(); $$('.opt', o).forEach((n) => n.classList.add('yes')); Sound.sfx('right', 2); setTimeout(() => done(UI.mid(c)), 750); }, { once: true }); o.append(b); }
             UI.measure();
         });
         await Task.prize(S, 6, r, { h: 'Верны все три ответа', p: '*Veronica*: четыре лепестка, две тычинки, морозов не боится. Ботаники уже переселяли её из одного семейства в другое. У меня вопрос закрыт: семейство моё.' });
@@ -3216,7 +3355,7 @@ const Forest = (() => {
 
     function enter() {
         const h = Stage.ham; UI.mood('forest'); Object.assign(Stage.S, { scene: 'forest', night: 0, tree: 0, sprigs: 1, snow: 1 });
-        Object.assign(h.wear, { hat: '#2f6b57', hat2: '#1d4a3c', brim: '#fff3e2', brim2: '#dccbb4', pom: '#fff6ea', glasses: false }); Sound.music('plum');
+        Object.assign(h.wear, { hat: '#2f6b57', hat2: '#1d4a3c', brim: '#fff3e2', brim2: '#dccbb4', pom: '#fff6ea', glasses: false }); Sound.music('plum'); Voice.from(Store.d.L ? 'forest' : 'intro');
     }
     return { enter, outro, tasks: [labels, cedar, samaras, fir, rings, palm, veronica] };
 })();
@@ -3236,19 +3375,19 @@ const Studio = (() => {
         img.width = jar.width; img.height = jar.height; img.getContext('2d').drawImage(jar, 0, 0); img.style.width = jw + 'px'; img.style.height = jh + 'px'; card.style.width = w + 'px'; card.style.height = h + 'px'; card.append(img);
         const g = el('div', 'guides'); card.append(g);
         const pos = [w * 0.33, h * 0.63], place = () => { img.style.transform = `translate(${pos[0] - jw / 2}px,${pos[1] - jh / 2}px)`; }; place();
-        const pg = await UI.page({ h: 'Поставь баночку точно в центр', body: card, hint: '', btn: 'Готово' }); pg.say('Направляющие и линейка уехали на каникулы. Только глаз.');
+        const pg = await UI.page({ h: 'Поставь баночку точно в центр', body: card, hint: 'Направляющие и линейка уехали на каникулы. Только глаз.', btn: 'Готово' });
         let moved = false, tries = 0, p0; UI.drag(card, { start: () => { if (pg.lock) return false; p0 = pos.slice(); g.replaceChildren(); return true; }, move: (dx, dy) => { moved = true; pos[0] = clamp(p0[0] + dx, jw / 2, w - jw / 2); pos[1] = clamp(p0[1] + dy, jh / 2, h - jh / 2); place(); } });
         card.tabIndex = 0; card.setAttribute('aria-label', 'Карточка. Стрелками двигай баночку'); card.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); moved = true; pos[0] += d[0]; pos[1] += d[1]; place(); } });
         const res = await new Promise((done) => pg.btn.addEventListener('click', () => {
             if (!moved) { pg.say('Она пока стоит там, где её бросил стажёр.', true); UI.shake(img.parentNode); return; }
             const dx = Math.round(((pos[0] - w / 2) * 900) / w), dy = Math.round(((pos[1] - h / 2) * 900) / w), px = Math.round(hyp(dx, dy)); Sound.sfx('tap');
             g.innerHTML = `<i class="v" style="left:50%"></i><i class="h" style="top:50%"></i><b style="left:${pos[0]}px;top:${pos[1]}px"></b>`;
-            if (px > 34) { tries++; Sound.sfx('wrong'); Stage.mood('sad', 1.4); pg.say(`Мимо на ${px} px. Это заметила даже баночка. Ещё разок.`, true); return; }
+            if (px > 34) { tries++; Sound.sfx('wrong'); Stage.mood('sad', 1.4); pg.say(`Мимо на ${px} px. Это заметила даже баночка. Ещё разок.`, true, '@miss'); return; }
             pg.lock = true; pg.btn.disabled = true; Sound.sfx('right'); done({ px, at: UI.mid(img) });
         }));
-        pg.say(`Отклонение ${res.px} px`); await wait(900);
+        Voice.stop(); pg.say(`Отклонение ${res.px} px`, false, ''); await wait(900);
         const p = res.px <= 1 ? 'Направляющие решили не возвращаться: тут и без них справляются.' : res.px <= 8 ? 'На макете 900 на 1200. Это уже лазерный уровень, а не глаз.' : res.px <= 18 ? 'Заказчик не заметит. Ты заметишь. Хомушка тоже, но промолчит.' : 'Хомушка чуть наклонила голову, и стало совсем ровно.';
-        await Task.prize(S, 0, res.at, { h: res.px ? `${res.px} ${plural(res.px, 'пиксель', 'пикселя', 'пикселей')} от идеала` : 'Ровно ноль', p }, tries);
+        await Task.prize(S, 0, res.at, { h: res.px ? `${res.px} ${plural(res.px, 'пиксель', 'пикселя', 'пикселей')} от идеала` : 'Ровно ноль', p, v: res.px < 2 ? `@px${res.px}` : res.px <= 8 ? '@px8' : res.px <= 18 ? '@px18' : '@px34' }, tries);
     }
 
     /* 2. Пять пар: дизайнер против племянника заказчика */
@@ -3264,16 +3403,16 @@ const Studio = (() => {
             { a: t('Заботится<br>о лапах<br>и щеках<br>в мороз', 'sm'), b: t('Заботится о<br>лапах и<br>щеках в<br>мороз', 'sm'), say: 'Предлог в конце строки мёрзнет. Его забрали домой.' },
         ];
         const side = [0, 1, 1, 0, 1], body = el('div', 'duel'), count = el('p', 'num count'), pair = el('div', 'pair'); body.append(pair);
-        const pg = await UI.page({ h: 'Где работал дизайнер, а где племянник заказчика?', body, hint: '', btn: 'Следующая пара' }); pg.btn.disabled = true; pg.say('Пять пар. Выбирай работу дизайнера.');
+        const pg = await UI.page({ h: 'Где работал дизайнер, а где племянник заказчика?', body, hint: 'Пять пар. Выбирай работу дизайнера.', btn: 'Следующая пара' }); pg.btn.disabled = true;
         let good = 0, at = [Stage.w / 2, Stage.h * 0.6];
         for (let i = 0; i < R.length; i++) {
             const r = R[i], L = side[i] ? [r.b, r.a] : [r.a, r.b]; pair.replaceChildren(); count.textContent = `${i + 1} из 5`;
             const ok = await new Promise((done) => L.forEach((s, k) => { const b = el('button', 'tile', s); b.type = 'button'; b.setAttribute('aria-label', `Вариант ${k + 1}`); pair.append(b); if (!CALM) b.animate([{ opacity: 0, transform: `translateX(${k ? 26 : -26}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, delay: k * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }); b.addEventListener('click', () => { if (pair.dataset.done === String(i)) return; pair.dataset.done = String(i); const win = k === side[i]; [...pair.children].forEach((n, j) => n.classList.add(j === side[i] ? 'win' : 'lose')); if (!win) UI.shake(b); at = UI.mid(pair.children[side[i]]); done(win); }); }));
             if (ok) { good++; Sound.sfx('right', i); Stage.mood('happy', 1); } else { Sound.sfx('wrong'); Stage.mood('sad', 1.2); }
-            pg.say((ok ? '' : 'Это племянник. ') + r.say, !ok); pg.btn.disabled = false; if (i === 4) pg.btn.innerHTML = tx('Подвести итог'); UI.measure();
-            await UI.click(pg.btn); pg.btn.disabled = true; if (i < 4) pg.say(`Пара ${i + 2} из 5`);
+            pg.say((ok ? '' : 'Это племянник. ') + r.say, !ok, ok ? r.say : ['Это племянник.', r.say]); pg.btn.disabled = false; if (i === 4) pg.btn.innerHTML = tx('Подвести итог'); UI.measure();
+            await UI.click(pg.btn); pg.btn.disabled = true; if (i < 4) { Voice.stop(); pg.say(`Пара ${i + 2} из 5`, false, ''); }
         }
-        await Task.prize(S, 1, at, { h: `${['Ноль', 'Один', 'Два', 'Три', 'Четыре', 'Пять'][good]} из пяти`, p: good === 5 ? 'Племянник просил передать, что у него всё равно дешевле.' : 'Племянник хвастается, что его почти не отличить. Кавычки Хомушка забрала себе.' }, 5 - good > 1 ? 1 : 0);
+        await Task.prize(S, 1, at, { h: `${['Ноль', 'Один', 'Два', 'Три', 'Четыре', 'Пять'][good]} из пяти`, p: good === 5 ? 'Племянник просил передать, что у него всё равно дешевле.' : 'Племянник хвастается, что его почти не отличить. Кавычки Хомушка забрала себе.', v: good === 5 ? '@duel5' : good === 4 ? '@duel4' : '@duel0' }, 5 - good > 1 ? 1 : 0);
     }
 
     /* 3. Кернинг. Эталон — кернинг самого шрифта */
@@ -3291,18 +3430,18 @@ const Studio = (() => {
             const g = ghost.getContext('2d'); g.scale(3, 3); g.font = c.font; g.strokeStyle = '#ff00a8'; g.lineWidth = 3.4; g.lineJoin = 'round'; [...word].forEach((l, i) => g.strokeText(l, ref[i] + 6, base)); g.globalCompositeOperation = 'destination-out'; [...word].forEach((l, i) => g.fillText(l, ref[i] + 6, base));
         };
         const place = () => L.forEach((n, i) => { n.style.left = pos[i] + 'px'; }); place(); let tries = 0, moved = false, lock = false;
-        const pg = await UI.page({ h: 'Расставь буквы, чтобы не чесалось', body: box, hint: '', btn: 'Не чешется' }); pg.say('Крайние прибиты, средние двигаются.');
+        const pg = await UI.page({ h: 'Расставь буквы, чтобы не чесалось', body: box, hint: 'Крайние прибиты, средние двигаются.', btn: 'Не чешется' });
         L.forEach((n, i) => { if (!n.classList.contains('mov')) return; let x0; const go = (v) => { moved = true; pos[i] = clamp(v, pos[i - 1] + size * 0.30, pos[i + 1] - size * 0.30); place(); box.classList.remove('show'); }; UI.drag(n, { start: () => { if (lock) return false; x0 = pos[i]; n.classList.add('hold'); Sound.sfx('key'); return true; }, move: (dx) => go(x0 + dx), end: () => { n.classList.remove('hold'); Sound.sfx('drop'); } }); n.addEventListener('keydown', (e) => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); go(pos[i] + d); } }); });
         const out = await new Promise((done) => pg.btn.addEventListener('click', () => {
             const err = [1, 2, 3].map((i) => Math.abs(pos[i] - ref[i]) / size), sc = Math.round(100 * clamp(1 - (err[0] + err[1] + err[2]) / 3 / 0.17)); Sound.sfx('tap');
             if (!moved || sc < 72) {
                 tries++; const gaps = [0, 1, 2, 3].map((i) => (pos[i + 1] - pos[i]) - (ref[i + 1] - ref[i])), k = gaps.reduce((a, v, i) => (Math.abs(v) > Math.abs(gaps[a]) ? i : a), 0), pr = `«${word[k]}» и «${word[k + 1]}»`;
-                Sound.sfx('wrong'); Stage.mood('sad', 1.4); UI.shake(box); pg.say(gaps[k] > 0 ? `${sc}%. Между ${pr} пролезет хомяк.` : `${sc}%. ${pr} стоят как в метро в восемь утра.`, true); return;
+                Sound.sfx('wrong'); Stage.mood('sad', 1.4); UI.shake(box); pg.say(gaps[k] > 0 ? `${sc}%. Между ${pr} пролезет хомяк.` : `${sc}%. ${pr} стоят как в метро в восемь утра.`, true, gaps[k] > 0 ? '@wide' : '@tight'); return;
             }
             lock = true; pg.btn.disabled = true; outline(); box.classList.add('show'); Sound.sfx('right'); done(sc);
         }));
-        pg.say(`Совпадение со шрифтом ${out}%`); await wait(1300);
-        await Task.prize(S, 2, UI.mid(L[2]), { h: out >= 97 ? 'Идеально. Шрифтовик прослезился' : `${out}% сходства со шрифтом`, p: out >= 88 ? 'Удача любит ровные просветы. Букву «А» Хомушка взяла на память.' : 'Чешется самую малость, на расстоянии вытянутой лапы не видно. Букву «А» Хомушка взяла на память.' }, tries);
+        Voice.stop(); pg.say(`Совпадение со шрифтом ${out}%`, false, ''); await wait(1300);
+        await Task.prize(S, 2, UI.mid(L[2]), { h: out >= 97 ? 'Идеально. Шрифтовик прослезился' : `${out}% сходства со шрифтом`, p: out >= 88 ? 'Удача любит ровные просветы. Букву «А» Хомушка взяла на память.' : 'Чешется самую малость, на расстоянии вытянутой лапы не видно. Букву «А» Хомушка взяла на память.', v: out >= 97 ? '@kern97' : out >= 88 ? '@kern88' : '@kern72' }, tries);
     }
 
     /* ---------- цвет: OKLCH, чтобы разница считалась так, как видит глаз ---------- */
@@ -3316,45 +3455,45 @@ const Studio = (() => {
         paint(3); Task.peek(); const h = Stage.ham, ref = pick([lch(0.71, 0.135, 5), lch(0.74, 0.125, 28), lch(0.67, 0.150, 350), lch(0.78, 0.105, 15)].map(toHex));
         const show = el('div', 'client', `<div class="lap"><div class="scr"><i style="background:${ref}"></i></div><div class="lid"></div></div>`);
         await UI.page({ h: 'Заказчик показывает цвет румян', p: 'Ровно три секунды. Запоминай.', body: show }); const lap = $('.lap', show);
-        await wait(700); lap.classList.add('open'); Sound.sfx('paper'); await wait(500); for (let i = 0; i < 3; i++) { Sound.sfx('tick', i * 2); await wait(1000); } lap.classList.remove('open'); Sound.sfx('stamp'); await wait(620);
+        await Voice.rest(700); lap.classList.add('open'); Sound.sfx('paper'); await wait(500); for (let i = 0; i < 3; i++) { Sound.sfx('tick', i * 2); await wait(1000); } lap.classList.remove('open'); Sound.sfx('stamp'); await wait(620);
         const H0 = 322, H1 = 418, Lt = 0.90, Lb = 0.52, body = el('div', 'mix'), pad = el('canvas', 'padc'), dot = el('i', 'dot'), bar = el('div', 'sat'), knob = el('i', 'dot'); const pw = el('div', 'pw'); pw.append(pad, dot); bar.append(knob); body.append(pw, bar); let v = [0.16, 0.2], c = 0.42;
         const cur = () => toHex(lch(lerp(Lt, Lb, v[1]), lerp(0.02, 0.21, c), lerp(H0, H1, v[0]))), W = 96, HH = 44; pad.width = W; pad.height = HH; const x = pad.getContext('2d');
         const redraw = () => { const d = x.createImageData(W, HH); for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { const p = lch(lerp(Lt, Lb, j / (HH - 1)), lerp(0.02, 0.21, c), lerp(H0, H1, i / (W - 1))), o = (j * W + i) * 4; d.data[o] = p[0] * 255; d.data[o + 1] = p[1] * 255; d.data[o + 2] = p[2] * 255; d.data[o + 3] = 255; } x.putImageData(d, 0, 0); };
         const sync = () => { const q = cur(); dot.style.left = v[0] * 100 + '%'; dot.style.top = v[1] * 100 + '%'; dot.style.background = q; knob.style.left = c * 100 + '%'; knob.style.background = q; const a = toHex(lch(lerp(Lt, Lb, v[1]), 0.02, lerp(H0, H1, v[0]))), b = toHex(lch(lerp(Lt, Lb, v[1]), 0.21, lerp(H0, H1, v[0]))); bar.style.background = `linear-gradient(90deg,${a},${b})`; h.blush = q; h.blushA = 1; };
         redraw(); h.blushA = 1; sync();
-        const pg = await UI.page({ h: 'Подбери румяна по памяти', body, hint: '', btn: 'Вот такие' }); pg.say('Сверху тон и светлота, снизу сочность. Хомушка сразу примеряет.');
+        const pg = await UI.page({ h: 'Подбери румяна по памяти', body, hint: 'Сверху тон и светлота, снизу сочность. Хомушка сразу примеряет.', btn: 'Вот такие' });
         const at = (n, e, f) => { const r = n.getBoundingClientRect(); f(clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)); sync(); };
         UI.drag(pw, { start: (e) => { at(pw, e, (a, b) => { v = [a, b]; }); return true; }, move: (a, b, e) => at(pw, e, (p, q) => { v = [p, q]; }) }); UI.drag(bar, { start: (e) => { at(bar, e, (a) => { c = a; }); redraw(); return true; }, move: (a, b, e) => { at(bar, e, (p) => { c = p; }); redraw(); } });
-        let tries = 0; const d = await new Promise((done) => pg.btn.addEventListener('click', () => { const q = dE(ref, cur()); Sound.sfx('tap'); if (q > 11.5) { tries++; Sound.sfx('wrong'); Stage.mood('sad', 1.4); const a = lab(ref), b = lab(cur()); pg.say(`ΔE ${q.toFixed(1).replace('.', ',')}. Это другая коллекция. ${Math.abs(a[0] - b[0]) > 0.07 ? (a[0] > b[0] ? 'Было светлее.' : 'Было темнее.') : hyp(a[1], a[2]) > hyp(b[1], b[2]) + 0.03 ? 'Было сочнее.' : hyp(a[1], a[2]) < hyp(b[1], b[2]) - 0.03 ? 'Было спокойнее.' : 'Тон был другой.'}`, true); return; } pg.btn.disabled = true; done(q); }));
-        const mine = cur(); Store.d.blush = mine; Store.save(); Sound.sfx('right'); const cmp = el('div', 'cmp', `<i style="background:${ref}">Было</i><i style="background:${mine}">Стало</i>`); body.replaceChildren(cmp); pg.say(`ΔE ${d.toFixed(1).replace('.', ',')}`); await wait(1700); h.blushA = 0.85;
-        await Task.prize(S, 3, UI.mid(cmp), { h: d < 3 ? 'Этот глаз пора страховать' : d < 7 ? 'На экране не отличат' : 'Заказчик сказал «то, что надо»', p: d < 7 ? `Разница ΔE ${d.toFixed(1).replace('.', ',')}. Румяна остаются на Хомушке, ей к лицу. Точнее, к щекам.` : 'Он всегда сначала так говорит. Румяна остаются на Хомушке, ей к щекам.', o: { blush: mine } }, tries);
+        let tries = 0; const d = await new Promise((done) => pg.btn.addEventListener('click', () => { const q = dE(ref, cur()); Sound.sfx('tap'); if (q > 11.5) { tries++; Sound.sfx('wrong'); Stage.mood('sad', 1.4); const a = lab(ref), b = lab(cur()), [how, v] = Math.abs(a[0] - b[0]) > 0.07 ? (a[0] > b[0] ? ['Было светлее.', '@lighter'] : ['Было темнее.', '@darker']) : hyp(a[1], a[2]) > hyp(b[1], b[2]) + 0.03 ? ['Было сочнее.', '@richer'] : hyp(a[1], a[2]) < hyp(b[1], b[2]) - 0.03 ? ['Было спокойнее.', '@calmer'] : ['Тон был другой.', '@tone']; pg.say(`ΔE ${q.toFixed(1).replace('.', ',')}. Это другая коллекция. ${how}`, true, v); return; } pg.btn.disabled = true; done(q); }));
+        const mine = cur(); Store.d.blush = mine; Store.save(); Sound.sfx('right'); const cmp = el('div', 'cmp', `<i style="background:${ref}">Было</i><i style="background:${mine}">Стало</i>`); body.replaceChildren(cmp); Voice.stop(); pg.say(`ΔE ${d.toFixed(1).replace('.', ',')}`, false, ''); await wait(1700); h.blushA = 0.85;
+        await Task.prize(S, 3, UI.mid(cmp), { h: d < 3 ? 'Этот глаз пора страховать' : d < 7 ? 'На экране не отличат' : 'Заказчик сказал «то, что надо»', p: d < 7 ? `Разница ΔE ${d.toFixed(1).replace('.', ',')}. Румяна остаются на Хомушке, ей к лицу. Точнее, к щекам.` : 'Он всегда сначала так говорит. Румяна остаются на Хомушке, ей к щекам.', v: d < 3 ? '@eye' : d < 7 ? '@near' : undefined, o: { blush: mine } }, tries);
     }
 
     /* 5. Карточка стажёра */
     async function bugs() {
         paint(4); Task.peek(); const w = Math.round(Math.min(Stage.w - 40, (Stage.h * 0.47 * 3) / 4)), box = el('div', 'intern'), bad = Shop.intern(w, false), good = Shop.intern(w, true), mk = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); mk.setAttribute('viewBox', '0 0 900 1200'); good.className = 'fix'; box.style.width = w + 'px'; box.style.height = (w * 4) / 3 + 'px'; box.append(bad, good, mk);
-        const pg = await UI.page({ h: 'Стажёр прислал карточку. Найди пять ошибок', body: box, hint: '', cls: 'tight' }); pg.say('Ткни туда, где чешется.');
+        const pg = await UI.page({ h: 'Стажёр прислал карточку. Найди пять ошибок', body: box, hint: 'Ткни туда, где чешется.', cls: 'tight' });
         const got = new Set(); let miss = 0; const no = ['Это не ошибка, заказчик так попросил.', 'Здесь всё чисто. Стажёр сам удивился.', 'Хомушка тоже сюда смотрела. Нет.', 'Это авторский стиль. Идём дальше.'];
         await new Promise((done) => box.addEventListener('pointerdown', (e) => {
             const r = box.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 900, y = ((e.clientY - r.top) / r.height) * 1200, q = Shop.BUGS.map((b) => ({ b, d: hyp(Math.max(0, b.r[0] - x, x - b.r[0] - b.r[2]), Math.max(0, b.r[1] - y, y - b.r[1] - b.r[3])), a: b.r[2] * b.r[3] })).filter((k) => k.d < 26 && !got.has(k.b.k)).sort((a, b) => a.a - b.a)[0];
             if (!q) { if (got.size < 5) { miss++; Sound.sfx('drop'); pg.say(no[miss % no.length]); Stage.mood('sly', 1.2); } return; }
             got.add(q.b.k); const [a, b, ww, hh] = q.b.r, p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), cx = a + ww / 2, cy = b + hh / 2, rx = ww / 2 + 10, ry = hh / 2 + 10; let s = ''; for (let i = 0; i <= 40; i++) { const t = -2.2 + (i / 40) * TAU * 1.08, k = 1 + 0.03 * Math.sin(i * 0.4) + i * 0.0012; s += `${i ? 'L' : 'M'}${(cx + Math.cos(t) * rx * k).toFixed(1)} ${(cy + Math.sin(t) * ry * k).toFixed(1)}`; }
             p.setAttribute('d', s); mk.append(p); const l = p.getTotalLength(); if (!CALM) p.animate([{ strokeDasharray: l, strokeDashoffset: l }, { strokeDasharray: l, strokeDashoffset: 0 }], { duration: 420, easing: 'ease-out' });
-            Sound.sfx('tick', got.size * 3); Sound.sfx('key'); Stage.mood('happy', 0.9); pg.say(`${got.size} из 5. ${q.b.t}`); UI.measure(); if (got.size === 5) setTimeout(done, 1500);
+            Sound.sfx('tick', got.size * 3); Sound.sfx('key'); Stage.mood('happy', 0.9); pg.say(`${got.size} из 5. ${q.b.t}`, false, q.b.t); UI.measure(); if (got.size === 5) Voice.rest(1500).then(done);
         }));
-        mk.style.opacity = 0; good.classList.add('on'); Sound.sfx('magic'); pg.say('Вот теперь можно показывать людям.'); await wait(1700);
+        mk.style.opacity = 0; good.classList.add('on'); Sound.sfx('magic'); pg.say('Вот теперь можно показывать людям.'); await Voice.rest(1700);
         await Task.prize(S, 4, UI.mid(box), { h: 'Все пять на месте', p: 'Стажёр сказал спасибо и сохранил файл как «финал_точно_финал_3». Скидочный стикер ушёл за щёку.' }, miss > 3 ? 1 : 0);
     }
 
     /* 6. Четырнадцать версий */
     async function versions() {
         paint(5); Task.peek(); const box = el('div', 'vers'), cw = Math.floor((Math.min(Stage.w, 500) - 40 - 4 * 8) / 5), hh = Math.min(cw, Math.floor((Stage.h * 0.40 - 60) / 3 * 0.75));
-        const pg = await UI.page({ h: 'Отправлено 14 версий. Какую выберет заказчик?', body: box, hint: '' }); pg.say('Он как раз печатает…');
+        const pg = await UI.page({ h: 'Отправлено 14 версий. Какую выберет заказчик?', body: box, hint: 'Он как раз печатает…' });
         const no = ['«Свежо! А была же ещё какая-то?»', '«Хочется, чтобы вау, но спокойно».', '«Мне нравится всё, кроме цвета, шрифта и баночки».', '«Покажите ту, с которой начинали».', '«А верните самую-самую первую?»']; let tries = 0;
         const at = await new Promise((done) => {
             for (let i = 0; i < 15; i++) {
                 const b = el('button', 'ver'); b.type = 'button'; if (i < 14) { b.append(Shop.version(i, hh), el('span', 'num', `v${i + 1}`)); b.setAttribute('aria-label', `Версия ${i + 1}`); } else { b.innerHTML = `<i class="plus" style="width:${hh}px;height:${(hh * 4) / 3}px">+</i><span class="num">v15</span>`; b.setAttribute('aria-label', 'Ещё одна версия'); }
-                b.addEventListener('click', () => { if (box.dataset.done) return; if (i === 14) { Sound.sfx('drop'); Stage.mood('wow', 1.4); pg.say('Положи мышку. Медленно.', true); return; } if (i) { if (b.classList.contains('no')) return; b.classList.add('no'); Sound.sfx('msg'); Stage.mood('tired', 1.6); pg.say(no[Math.min(tries, no.length - 1)]); tries++; return; } box.dataset.done = 1; b.classList.add('yes'); Sound.sfx('right'); pg.say('«О, вот эта! Почему сразу не показали?»'); setTimeout(() => done(UI.mid(b)), 1500); });
+                b.addEventListener('click', () => { if (box.dataset.done) return; if (i === 14) { Sound.sfx('drop'); Stage.mood('wow', 1.4); pg.say('Положи мышку. Медленно.', true); return; } if (i) { if (b.classList.contains('no')) return; b.classList.add('no'); Sound.sfx('msg'); Stage.mood('tired', 1.6); pg.say(no[Math.min(tries, no.length - 1)]); tries++; return; } box.dataset.done = 1; b.classList.add('yes'); Sound.sfx('right'); pg.say('«О, вот эта! Почему сразу не показали?»'); Voice.rest(1500).then(() => done(UI.mid(b))); });
                 box.append(b); if (!CALM) b.animate([{ opacity: 0, transform: 'translateY(18px) rotate(4deg)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 120 + i * 35, fill: 'backwards' });
             }
             UI.measure();
@@ -3368,15 +3507,17 @@ const Studio = (() => {
         const msgs = ['«Логотип теряется. Сделайте побольше».', '«Лучше! А ещё чуть-чуть?»', '«Смелее, мы же лидеры рынка».', '«Баночка отвлекает. Лого её пусть прикроет».', '«Мама из соседней норки не видит».', '«Почти! Ещё капельку».', '«Вот! Теперь поиграйте со шрифтами».'], K = [1, 1.75, 2.9, 4.4, 6.6, 9.6, 15];
         const w = Math.round(clamp(Stage.h * 0.235, 130, 180)), [card, x] = Shop.board(w, 2.4), jar = Shop.product('jar', 640); x.fillStyle = '#ffb7c8'; x.fillRect(0, 0, 900, 1200); x.fillStyle = '#ffd4dd'; x.beginPath(); x.arc(450, 700, 340, 0, TAU); x.fill(); Shop.text(x, 'Крем\nдля лап', 70, 356, { size: 150, wt: 860, lh: 0.92 }); Shop.put(x, jar, 450, 806, 500, { shadow: 1 });
         const body = el('div', 'boss'), chat = el('p', 'bubble'), row = el('div', 'acts'), more = el('button', 'btn', 'Побольше'), no = el('button', 'nope', tx('Сказать «нет»')); more.type = no.type = 'button'; const cw = el('div', 'cw'); cw.append(card); row.append(more, no); body.append(cw, chat, row);
-        await UI.page({ h: 'Правка от заказчика', body }); const big = el('canvas', 'giant'), MAX = K[K.length - 1], s0 = w * 0.25, full = s0 * MAX * 1.2; big.width = big.height = 1200; { const g = big.getContext('2d'); g.shadowColor = 'rgba(60,20,0,.30)'; g.shadowBlur = 60; g.shadowOffsetY = 34; g.drawImage(Items.icon('logo', 1000), 100, 100); } let n = 0, shown = 1, y0; // холст сразу в полный рост: Safari растягивает уменьшенный слой в пиксели
+        await UI.page({ h: 'Правка от заказчика', body, v: ['Правка от заказчика', msgs[0]] }); const big = el('canvas', 'giant'), MAX = K[K.length - 1], s0 = w * 0.25, full = s0 * MAX * 1.2; big.width = big.height = 1200; { const g = big.getContext('2d'); g.shadowColor = 'rgba(60,20,0,.30)'; g.shadowBlur = 60; g.shadowOffsetY = 34; g.drawImage(Items.icon('logo', 1000), 100, 100); } let n = 0, shown = 1, y0; // холст сразу в полный рост: Safari растягивает уменьшенный слой в пиксели
         const seat = () => { const r = UI.mid(card); y0 = [r[0] - w * 0.32, r[1] - w * 0.52]; Object.assign(big.style, { width: full + 'px', height: full + 'px', left: y0[0] - full / 2 + 'px', top: y0[1] - full / 2 + 'px' }); };
-        const say = (t) => { chat.innerHTML = `<span>${tx(t)}</span>`; if (!CALM) chat.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); Sound.sfx('msg'); }; say(msgs[0]); UI.measure(); await wait(CALM ? 0 : 560); seat(); UI.el.app.append(big); big.style.transform = `scale(${1 / MAX})`; if (!CALM) big.animate([{ transform: 'scale(0)' }, { transform: `scale(${1 / MAX})` }], { duration: 320, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+        const say = (t, v = t) => { if (v) Voice.say(v, 90); chat.innerHTML = `<span>${tx(t)}</span>`; if (!CALM) chat.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); Sound.sfx('msg'); }; say(msgs[0], ''); UI.measure(); await wait(CALM ? 0 : 560); seat(); UI.el.app.append(big); big.style.transform = `scale(${1 / MAX})`; if (!CALM) big.animate([{ transform: 'scale(0)' }, { transform: `scale(${1 / MAX})` }], { duration: 320, easing: 'cubic-bezier(.3,1.5,.5,1)' });
         const grow = (k, sec = 0.5) => { seat(); const a = shown, cx = Stage.w / 2 - y0[0], cy = Stage.h * 0.40 - y0[1]; tween(CALM ? 0.01 : sec, (t) => { shown = lerp(a, k, t); const m = clamp((shown - 1) / 7); big.style.transform = `translate(${cx * m}px,${cy * m}px) scale(${shown / MAX})`; }, ease.back); };
         const res = await new Promise((done) => {
-            more.addEventListener('click', () => { if (n >= K.length - 1) { UI.shake(row); say('«Ещё!» Больше некуда: осталась одна кнопка.'); return; } n++; Sound.sfx('cheek', n); Sound.tempo(1 + n * 0.24); buzz(20 + n * 10); grow(K[n]); say(msgs[n]); Stage.mood(n > 3 ? 'wow' : 'tired', 3); Stage.ham.v.sq = 1 + n * 0.35; if (n > 2) Stage.ham.arms(n > 4 ? 'hide' : 'push'); no.style.setProperty('--k', n / 6); no.classList.add('up'); if (n === K.length - 1) { more.classList.add('dim'); no.classList.add('hot'); } });
+            more.addEventListener('click', () => { if (n >= K.length - 1) { UI.shake(row); say('«Ещё!» Больше некуда: осталась одна кнопка.', ['@more', '@full']); return; } n++; Sound.sfx('cheek', n); Sound.tempo(1 + n * 0.24); buzz(20 + n * 10); grow(K[n]); say(msgs[n]); Stage.mood(n > 3 ? 'wow' : 'tired', 3); Stage.ham.v.sq = 1 + n * 0.35; if (n > 2) Stage.ham.arms(n > 4 ? 'hide' : 'push'); no.style.setProperty('--k', n / 6); no.classList.add('up'); if (n === K.length - 1) { more.classList.add('dim'); no.classList.add('hot'); } });
             no.addEventListener('click', () => done(n), { once: true });
         });
-        Sound.music('studio', 0.05); Sound.sfx('burst'); buzz([40, 40, 90]); more.disabled = no.disabled = true; const at = UI.mid(big); if (n) Stage.burst('confetti', Stage.unproject(Stage.w / 2, Stage.h * 0.35, 1.2), 60); grow(1, 0.8); Stage.ham.arms('up'); Stage.mood('happy', 2); say('«Хорошо, оставим как у вас».'); await wait(1500);
+        Sound.music('studio', 0.05); Sound.sfx('burst'); buzz([40, 40, 90]); more.disabled = no.disabled = true; const at = UI.mid(big); if (n) Stage.burst('confetti', Stage.unproject(Stage.w / 2, Stage.h * 0.35, 1.2), 60); grow(1, 0.8); Stage.ham.arms('up'); Stage.mood('happy', 2);
+        // за всю игру Хомушка говорит два слова: «нет» заказчику и «да» в финале
+        const calm = '«Хорошо, оставим как у вас».'; Voice.say(['@no', calm], 0, (k) => { if (k === calm) say(calm, ''); }); if (!Voice.busy) say(calm, ''); await Voice.rest(1500); if (chat.textContent !== tx(calm)) say(calm, '');
         const f = UI.mid(big); big.remove(); void at;
         await Task.prize(S, 6, f, { h: res ? 'Редчайшие кадры: заказчик согласился' : '«Нет» с первого раза', p: res ? 'Одно спокойное «нет», и карточка спасена. Логотип Хомушка убрала за щёку, чтобы никто не передумал.' : 'Заказчик согласился. Наблюдатель от неожиданности сел в сугроб. Логотип Хомушка убрала за щёку.' }, 0);
     }
@@ -3387,11 +3528,11 @@ const Studio = (() => {
     }
     async function outro() {
         Task.stand(); Stage.setBase('happy'); Stage.burst('confetti', [0, 2.2, 0.6], 50); Sound.sfx('magic');
-        await UI.tell({ h: 'Щёки равны, композиция сошлась', p: `Четырнадцать запасов, ${Store.d.nuts > 13 ? 'и все с первой попытки' : Store.d.nuts > 4 ? `из них ${Store.d.nuts} с первой попытки` : 'по семь на сторону'}. Можно спать до весны, но на складе «Норки» нашёлся ещё один товар.`, btn: 'Что за товар?' }); Stage.setBase('n');
+        await UI.tell({ h: 'Щёки равны, композиция сошлась', p: `Четырнадцать запасов, ${Store.d.nuts > 13 ? 'и все с первой попытки' : Store.d.nuts > 4 ? `из них ${Store.d.nuts} с первой попытки` : 'по семь на сторону'}. Можно спать до весны, но на складе «Норки» нашёлся ещё один товар.`, v: Store.d.nuts > 13 ? '@even14' : '@even', btn: 'Что за товар?' }); Stage.setBase('n');
     }
     function enter(now) {
         const h = Stage.ham; UI.mood('studio'); Object.assign(Stage.S, { scene: 'studio', pod: 1, deco: 1 }); paint(Math.min(Store.d.R, 6), true); void now;
-        Object.assign(h.wear, { hat: '', glasses: true, flower: true }); if (Store.d.blush) { h.blush = Store.d.blush; h.blushA = 0.85; } Sound.music('studio');
+        Object.assign(h.wear, { hat: '', glasses: true, flower: true }); if (Store.d.blush) { h.blush = Store.d.blush; h.blushA = 0.85; } Sound.music('studio'); Voice.from('studio');
     }
     return { enter, hello, outro, tasks: [center, duel, kern, colour, bugs, versions, logo], dE, toHex, lch };
 })();
@@ -3484,18 +3625,18 @@ const Husband = (() => {
         const swatch = (bg, on, label, fn) => { const b = el('button', 'sw'); b.type = 'button'; b.style.background = bg; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', fn); return b; };
         const STEPS = [
             () => { const b = el('div', 'rows'), f = el('div', 'sws'), g = el('div', 'chips'); FUR.forEach((c, i) => f.append(swatch(`linear-gradient(${c[0]} 58%, ${c[2]} 58%)`, st.fur === i, `Шерсть ${i + 1}`, () => { st.fur = i; press(f, i); dress(m, st); fitHat(); pop('pop'); m.hop = 0.8; }))); for (const [k, t] of [['beard', 'Борода'], ['glasses', 'Очки'], ['hat', 'Шапка'], ['scarf', 'Шарф']]) g.append(chip(t, st[k], (n) => { st[k] = st[k] ? 0 : 1; n.setAttribute('aria-pressed', String(!!st[k])); dress(m, st); fitHat(); pop(st[k] ? 'pop' : 'drop'); Stage.mood('happy', 0.9, m); })); b.append(f, g); return { h: 'Сделай товар похожим на оригинал', body: b }; },
-            () => { const f = el('div', 'sws'); BG.forEach((c, i) => f.append(swatch(`linear-gradient(135deg, ${c[0]} 50%, ${c[2]} 50%)`, st.bg === i, `Фон ${i + 1}`, () => { st.bg = i; press(f, i); theme(); pop('pop'); }))); const b = el('div', 'rows'); b.append(f, el('p', 'hint', tx('Сам он сказал, что подойдёт любой'))); return { h: 'Какой фон ему к лицу?', body: b }; },
+            () => { const f = el('div', 'sws'); BG.forEach((c, i) => f.append(swatch(`linear-gradient(135deg, ${c[0]} 50%, ${c[2]} 50%)`, st.bg === i, `Фон ${i + 1}`, () => { st.bg = i; press(f, i); theme(); pop('pop'); }))); const b = el('div', 'rows'); b.append(f, el('p', 'hint', tx('Сам он сказал, что подойдёт любой'))); return { h: 'Какой фон ему к лицу?', body: b, v: 'Какой фон ему к лицу? | Сам он сказал, что подойдёт любой' }; },
             () => ({ h: 'Что напишем на бейдже?', need: () => st.badge >= 0, body: one(BADGE, () => st.badge, (i) => { st.badge = i; }) }),
             () => { const b = el('div', 'chips'); PERK.forEach((t, i) => b.append(chip(t, st.perks.includes(i), (n) => { if (st.perks.includes(i)) { st.perks = st.perks.filter((v) => v !== i); Sound.sfx('drop'); } else if (st.perks.length < 3) { st.perks.push(i); Sound.sfx('pop'); Stage.mood('happy', 0.8, m); } else { UI.shake(n); return; } n.setAttribute('aria-pressed', String(st.perks.includes(i))); pop(); sync(); }))); return { h: 'Три честных преимущества', need: () => st.perks.length === 3, body: b }; },
             () => ({ h: 'Какую поставим цену?', need: () => st.price >= 0, body: one(PRICE.map((q) => q.t), () => st.price, (i) => { st.price = i; }) }),
-            () => { const b = el('div', 'rows'), s = el('div', 'stars'), note = el('p', 'hint', st.stars ? 'Пять из пяти' : 'Честно, как покупательница'), r = one(REV, () => (st.stars ? st.rev : -1), (i) => { st.rev = i; if (!st.stars) light(5); }); const light = (n) => { for (let i = 0; i < 5; i++) setTimeout(() => { s.children[i].classList.add('on'); Sound.sfx('tick', i * 3); }, i * (n < 5 ? 110 : 60)); st.stars = 5; note.innerHTML = tx(n < 5 ? `Поставила ${n}, но тут принимают только 5` : 'Пять из пяти, проверено временем'); press(r, st.rev); pop(); sync(); Stage.mood('love', 1.4, m); }; for (let i = 0; i < 5; i++) { const q = el('button', st.stars ? 'on' : '', '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3 1.7 9.3l7.2-.9z"/></svg>'); q.type = 'button'; q.setAttribute('aria-label', `Оценка ${i + 1}`); q.addEventListener('click', () => light(i + 1)); s.append(q); } b.append(s, note, r); return { h: 'Оцени товар', need: () => st.stars > 0, body: b }; },
+            () => { const b = el('div', 'rows'), s = el('div', 'stars'), note = el('p', 'hint', st.stars ? 'Пять из пяти' : 'Честно, как покупательница'), r = one(REV, () => (st.stars ? st.rev : -1), (i) => { st.rev = i; if (!st.stars) light(5); }); const light = (n) => { for (let i = 0; i < 5; i++) setTimeout(() => { s.children[i].classList.add('on'); Sound.sfx('tick', i * 3); }, i * (n < 5 ? 110 : 60)); st.stars = 5; note.innerHTML = tx(n < 5 ? `Поставила ${n}, но тут принимают только 5` : 'Пять из пяти, проверено временем'); press(r, st.rev); pop(); sync(); Voice.say(n < 5 ? '@five' : 'Пять из пяти, проверено временем', 200); Stage.mood('love', 1.4, m); }; for (let i = 0; i < 5; i++) { const q = el('button', st.stars ? 'on' : '', '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3 1.7 9.3l7.2-.9z"/></svg>'); q.type = 'button'; q.setAttribute('aria-label', `Оценка ${i + 1}`); q.addEventListener('click', () => light(i + 1)); s.append(q); } b.append(s, note, r); return { h: 'Оцени товар', need: () => st.stars > 0, body: b, v: 'Оцени товар | Честно, как покупательница' }; },
             () => ({ h: 'Последний штрих', p: 'Плашки двигаются прямо на карточке. Направляющие как раз вернулись из отпуска.', btn: 'Опубликовать' }),
         ];
         let i = 0, sync = () => {};
         while (i < STEPS.length) {
             const q = STEPS[i](), body = el('div', 'stepper'), acts = el('div', 'acts'), next = el('button', 'btn', tx(q.btn || 'Дальше')), back = el('button', 'round', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'); next.type = back.type = 'button'; back.setAttribute('aria-label', 'Назад');
             if (q.body) body.append(q.body); if (i) acts.append(back); acts.append(next); body.append(acts); sync = () => { next.disabled = !!(q.need && !q.need()); }; if (q.need && q.body) q.body.addEventListener('click', () => setTimeout(sync, 0)); sync();
-            await UI.page({ h: q.h, p: q.p, body, cls: 'fixed' }); if (q.body) UI.el.in.firstChild.style.minHeight = foot - 40 + 'px';
+            await UI.page({ h: q.h, p: q.p, v: q.v, once: true, body, cls: 'fixed' }); if (q.body) UI.el.in.firstChild.style.minHeight = foot - 40 + 'px';
             i += await Promise.race([UI.click(next).then(() => 1), UI.click(back).then(() => -1)]);
         }
 
@@ -3506,9 +3647,9 @@ const Husband = (() => {
         const wrap = el('div', 'stepper'), go = el('button', 'btn', tx('Забрать со склада')); go.type = 'button'; wrap.append(stats, go, link); link.addEventListener('click', () => { Sound.sfx('tap'); save(fin, 'muzh-kartochka.jpg'); });
         await UI.page({ h: 'Купила та же, кто рисовал карточку', body: wrap, cls: 'fixed' });
         if (!CALM) cells.forEach((n, j) => { n.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 260 + j * 260, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'backwards' }); setTimeout(() => Sound.sfx('tick', j * 3), 260 + j * 260); });
-        const done = UI.click(go); await wait(CALM ? 200 : 1350);
-        const seal = el('div', 'seal', 'Продано'); box.append(seal); seal.animate([{ transform: 'rotate(-14deg) scale(2.6)', opacity: 0 }, { transform: 'rotate(-14deg) scale(1)', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.5,0,1,.6)' }); await wait(220); Sound.sfx('stamp'); Sound.sfx('cash'); buzz(60); Stage.mood('wow', 1.4, m); m.hop = 1; Stage.burst('confetti', [0, 2.4, 0.8], 46);
-        Store.d.sold = true; Store.save(); await done;
+        const done = UI.click(go), least = CALM ? 200 : 1350; await Promise.race([Voice.rest(least), Promise.all([done, wait(least)])]);
+        const seal = el('div', 'seal', 'Продано'); box.append(seal); seal.animate([{ transform: 'rotate(-14deg) scale(2.6)', opacity: 0 }, { transform: 'rotate(-14deg) scale(1)', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.5,0,1,.6)' }); await wait(220); Sound.sfx('stamp'); Sound.sfx('cash'); Voice.say('@sold', 120); buzz(60); Stage.mood('wow', 1.4, m); m.hop = 1; Stage.burst('confetti', [0, 2.4, 0.8], 46);
+        Store.d.sold = true; Store.save(); await done; await Voice.rest(0, 1100);
         // карточка улетает, покупательница забирает товар лично
         await Promise.all([UI.close(), box.animate([{ transform: 'none' }, { transform: `translateY(-${Stage.h}px) rotate(-9deg)` }], { duration: CALM ? 1 : 460, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }).finished]); box.remove(); Stage.under.splice(Stage.under.indexOf(backdrop), 1);
         const h = Stage.ham; Object.assign(Stage.S, { solo: '', wide: 1.95 }); m.size = 1.12; h.pos = [-3.6, 0, 0]; h.yaw = 0.45; m.yaw = -0.35; h.arms('up'); Stage.setBase('happy'); Stage.view('pair', { cx: 0, anchor: 0.62 });
@@ -3519,7 +3660,7 @@ const Husband = (() => {
 
     async function play() {
         st = { ...fresh(), ...(Store.d.husband || {}) };
-        const h = Stage.ham, m = make(st); m.pos = [4.2, 0, 0]; m.yaw = -0.5; Stage.mate = m; UI.barOff(); Object.assign(Stage.S, { wide: 1.95, solo: '' }); Stage.view('pair'); Stage.gaze[0] = 0.6; Stage.setBase('n');
+        const h = Stage.ham, m = make(st); m.pos = [4.2, 0, 0]; m.yaw = -0.5; Stage.mate = m; Voice.from('husband'); UI.barOff(); Object.assign(Stage.S, { wide: 1.95, solo: '' }); Stage.view('pair'); Stage.gaze[0] = 0.6; Stage.setBase('n');
         World.studioColors('#c9c4d6', '#f0eef6', '#8f7bff');
         const come = (async () => { await tween(0.5, (q) => { h.pos[0] = -1.12 * q; }); for (const x of [3.0, 2.0, 1.12]) { const a = m.pos[0]; m.hop = 1; Sound.sfx('drop'); await tween(0.42, (q) => { m.pos[0] = lerp(a, x, q); }); } m.yaw = 0; m.arms('wave', 'rest'); Sound.sfx('squeak', 0.9); await wait(1100); m.arms('rest'); })();
         const pg = await UI.page({ h: 'Артикул 0001: муж', p: 'Товар штучный, возврату не подлежит. А карточка никакая: ни фото, ни плашек. Сделай так, чтобы захотелось в корзину.', btn: 'Открыть макет' }); await UI.click(pg.btn); await come;
@@ -3564,13 +3705,13 @@ const Finale = (() => {
         if (d.blush) { h.blush = d.blush; h.blushA = 0.85; } Stage.setCheeks(7, 7, true); Stage.setBase('n'); h.arms('rest'); h.yaw = 0; h.pos = full ? [-1.05, 0, 0] : [0, 0, 0];
         const m = Husband.make({ ...Husband.fresh(), ...(d.husband || {}) }); m.pos = full ? [1.05, 0, 0] : [3.1, 0, -4.2]; Stage.mate = m; if (!full) Stage.S.solo = 'ham';
         bloom = full ? SPOTS.length + 1 : 0; ring = null; salute = 0;
-        if (!scene) { scene = true; Stage.layers.push(layer); Stage.under.push(under); } Sound.music('waltz');
+        if (!scene) { scene = true; Stage.layers.push(layer); Stage.under.push(under); } Sound.music('waltz'); Voice.from('finale'); Stage.S.talk = full ? 1 : 0;
         if (full) { Stage.setBase('happy'); Stage.setBase('happy', m); near(); }
     }
     /* Прижались друг к другу */
     function near() { const h = Stage.ham, m = Stage.mate; h.to.lean = 0.20; m.to.lean = -0.24; h.to.roll = -0.05; m.to.roll = 0.05; Stage.gaze[0] = 0.35; Stage.gaze2[0] = -0.45; }
 
-    const say = (n, big, small) => { n.innerHTML = `<span>${tx(big)}</span>` + (small ? `<small>${tx(small)}</small>` : ''); if (!CALM) n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380 }); };
+    const say = (n, big, small) => { Voice.say([big, small].filter(Boolean).join(' | '), 120); n.innerHTML = `<span>${tx(big)}</span>` + (small ? `<small>${tx(small)}</small>` : ''); if (!CALM) n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380 }); };
 
     /* ---------- спил ---------- */
     async function present() {
@@ -3598,9 +3739,9 @@ const Finale = (() => {
         // четырнадцать колец за четырнадцать ответов
         const o = over.getContext('2d'); o.scale(2, 2); sl.c.style.transition = 'filter .6s'; sl.c.style.filter = 'brightness(.46) saturate(.9)'; say(cta, 'Четырнадцать ответов, четырнадцать колец'); await wait(560);
         for (let i = 0; i < N - 1; i++) { for (const [w, a] of [[D * 0.034, 0.10], [D * 0.016, 0.24], [2, 0.95]]) { sl.ring(o, i); o.strokeStyle = `rgba(255,206,112,${a})`; o.lineWidth = w; o.stroke(); } Sound.sfx('ring', i); await wait(CALM ? 10 : 95); }
-        await wait(500); over.animate([{ opacity: 1 }, { opacity: 0.38 }], { duration: 500, fill: 'forwards' });
-        // последнее обводит она
-        say(cta, 'Последнее кольцо от меня', 'Обведи его пальцем'); Stage.setBase('n'); Stage.setBase('love', Stage.mate);
+        await Voice.rest(500, 5000); over.animate([{ opacity: 1 }, { opacity: 0.38 }], { duration: 500, fill: 'forwards' });
+        // последнее обводит она. С этой минуты у рассказчика есть лицо: говорит сам наблюдатель
+        Stage.S.talk = 1; say(cta, 'Последнее кольцо от меня', 'Обведи его пальцем'); Stage.setBase('n'); Stage.setBase('love', Stage.mate);
         const lay = el('canvas'); lay.width = lay.height = D * 2; wrap.append(lay); const z = lay.getContext('2d'), rr = (sl.radii[N - 2] + sl.max) / 2, wide = (sl.max - sl.radii[N - 2]) * 0.92, Q = 90, hit = new Uint8Array(Q), dust = []; let sum = 0, head = null, alive = true, final = 0;
         const arc = (a, b) => { z.beginPath(); for (let i = 0; i <= Math.max(2, b - a); i++) { const p = sl.pt(rr, ((a + ((b - a) * i) / Math.max(2, b - a)) / Q) * TAU); z.lineTo(...p); } };
         const paint = (now) => {
@@ -3639,16 +3780,19 @@ const Finale = (() => {
     /* ---------- дневник ---------- */
     async function diary() {
         const d = el('div', 'diary', `<dl><dt>Вид</dt><dd>${CONFIG.nick}, она же ${CONFIG.name}</dd><dt>Численность</dt><dd>${tx('одна на всю планету')}</dd><dt>Повадки</dt><dd>${tx('видит один лишний пиксель, не видит остывший чай')}</dd><dt>Статус</dt><dd>${tx('охраняю лично')}</dd></dl><p>${tx(`Наблюдаю который год и до сих пор не всё понял. Прошу продлить экспедицию на ${CONFIG.year}-й и все следующие.`)}</p><p class="by">${tx(CONFIG.sign)}</p>`), acts = el('div', 'stepper'), yes = el('button', 'btn', tx('Продлить навсегда')), one = el('button', 'link', tx('Продлить на год')); yes.type = one.type = 'button'; acts.append(yes, one);
-        const body = el('div', 'pg'); body.append(d, acts); await UI.page({ h: 'Из полевого дневника', body });
-        one.addEventListener('click', () => { Sound.sfx('wrong'); UI.shake(one); one.innerHTML = tx('На год мало, у него блокнот толстый'); one.classList.add('off'); Stage.setBase('sad', Stage.mate); setTimeout(() => Stage.setBase('love', Stage.mate), 1500); }, { once: true });
-        await UI.click(yes); yes.disabled = true; one.style.visibility = 'hidden'; const s = el('div', 'stamp', '<b>Продлено</b><span>навсегда</span>'); d.append(s); d.classList.add('done'); s.animate([{ transform: 'rotate(-12deg) scale(2.8)', opacity: 0 }, { transform: 'rotate(-12deg) scale(1)', opacity: 1 }], { duration: CALM ? 1 : 230, easing: 'cubic-bezier(.5,0,1,.6)' }); await wait(200); Sound.sfx('stamp'); buzz(70); Stage.mate.hop = 1; await wait(130); Stage.ham.hop = 1; Stage.burst('heart', [0, 2.4, 0.8], 6); await wait(1500);
+        const body = el('div', 'pg'); body.append(d, acts);
+        // читает вслух строку за строкой, остальные пока в тени
+        const rows = [...$$('dd', d).map((n) => [n.previousSibling, n]), ...$$('p', d).map((n) => [n])], read = (k) => { d.classList.add('read'); rows.forEach((r, i) => r.forEach((n) => n.classList.toggle('lit', i < Number(k[2])))); };
+        await UI.page({ h: 'Из полевого дневника', body, v: ['@d1', '@d2', '@d3', '@d4', '@d5', '@d6'], each: read }); Voice.done(60000).then(() => d.classList.remove('read'));
+        one.addEventListener('click', () => { Sound.sfx('wrong'); UI.shake(one); one.innerHTML = tx('На год мало, у него блокнот толстый'); one.classList.add('off'); Voice.say('На год мало, у него блокнот толстый', 120); Stage.setBase('sad', Stage.mate); setTimeout(() => Stage.setBase('love', Stage.mate), 1500); }, { once: true });
+        await UI.click(yes); yes.disabled = true; one.style.visibility = 'hidden'; Voice.say('@yes'); await Voice.rest(0, 2000); const s = el('div', 'stamp', '<b>Продлено</b><span>навсегда</span>'); d.append(s); d.classList.add('done'); s.animate([{ transform: 'rotate(-12deg) scale(2.8)', opacity: 0 }, { transform: 'rotate(-12deg) scale(1)', opacity: 1 }], { duration: CALM ? 1 : 230, easing: 'cubic-bezier(.5,0,1,.6)' }); await wait(200); Sound.sfx('stamp'); Voice.say('@stamp', 250); buzz(70); Stage.mate.hop = 1; await wait(130); Stage.ham.hop = 1; Stage.burst('heart', [0, 2.4, 0.8], 6); await Voice.rest(1500);
     }
 
     /* ---------- поздравление на весь экран ---------- */
     async function greet() {
         await UI.close(); UI.el.bar.hidden = true; Stage.view('pair', { rect: [Stage.h * 0.47, Stage.h - 96], anchor: 1 }); const line = (s) => `<span aria-hidden="true">${[...s].map((l) => `<i>${l === ' ' ? '&nbsp;' : l}</i>`).join('')}</span>`, n = el('div', 'title greet', `<h1 aria-label="С Новым годом, ${CONFIG.nick}!">${line('С Новым')}${line('годом,')}${line(CONFIG.nick + '!')}</h1>`), m = el('div', 'menu'), b = el('button', 'btn', tx('А подарок?')); b.type = 'button'; m.append(b); n.append(m); UI.el.over.append(n);
         $$('i', n).forEach((l, i) => { if (!CALM) l.animate([{ opacity: 0, transform: 'scale(.2) translateY(30px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 160 + i * 46, easing: 'cubic-bezier(.3,1.7,.5,1)', fill: 'backwards' }); setTimeout(() => { if (i % 2 === 0) Sound.sfx('tick', i); }, 160 + i * 46); });
-        salute = 0.3; const love = setInterval(() => { Stage.burst('heart', [rnd(-0.4, 0.4), 2.1, 0.8], 1); }, 900);
+        Voice.say('@greet', 500); salute = 0.3; const love = setInterval(() => { Stage.burst('heart', [rnd(-0.4, 0.4), 2.1, 0.8], 1); }, 900);
         const go = UI.click(b); if (!CALM) b.animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 1500, fill: 'backwards' }); await go; clearInterval(love); salute = 0;
         await n.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-30px)' }], { duration: CALM ? 1 : 300, fill: 'forwards' }).finished; n.remove(); UI.el.bar.hidden = false;
     }
@@ -3661,7 +3805,8 @@ const Finale = (() => {
     async function gift() {
         const d = Store.d; d.done = true; Store.save(); Stage.view('pair', {}); Stage.setBase('happy'); Stage.setBase('happy', Stage.mate);
         const body = el('div', 'pg', ticket()), acts = el('div', 'stepper'), keep = el('button', 'btn', tx('Сохранить на память')), again = el('button', 'link', tx('Сыграть ещё раз')); keep.type = again.type = 'button'; acts.append(keep, again); body.append(acts);
-        await UI.page({ h: 'Заказ прибыл. Покажи этот экран мужу', body, cls: 'tight', hold: 1000 }); Sound.sfx('cash');
+        const h = 'Заказ прибыл. Покажи этот экран мужу', beat = (k) => { if (k === '@code') Voice.clip(k).t.forEach((t, i) => setTimeout(() => { if (Voice.key === k && !CALM) $$('.ticket i', body)[i].animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); }, t * 1000)); };
+        await UI.page({ h, body, v: [h, '@code'], each: beat, cls: 'tight', hold: 1000 }); Sound.sfx('cash');
         $$('.ticket i', body).forEach((n, i) => { if (!CALM) n.animate([{ opacity: 0, transform: 'translateY(-26px) scale(1.5)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 350 + i * 190, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' }); setTimeout(() => Sound.sfx('right', i), 380 + i * 190); });
         let pic = null; setTimeout(() => { try { pic = souvenir(); pic.toBlob((b) => { pic.blob = b; }, 'image/jpeg', 0.93); } catch (e) { console.error(e); } }, 1600);
         keep.addEventListener('click', () => { Sound.sfx('shutter'); Husband.save(pic || (pic = souvenir()), 'za-obe-scheki.jpg'); });
@@ -3716,14 +3861,18 @@ const Game = (() => {
         if (!d.sold) { if (Stage.S.scene !== 'studio') Studio.enter(true); await Husband.play(); }
         if (d.done) await Finale.gift(); else await Finale.play();
     }
+    const again = (clear) => { try { const n = Number(sessionStorage.retry || 0); if (clear) sessionStorage.removeItem('retry'); else sessionStorage.retry = n + 1; return n < 2; } catch (e) { return false; } };
     async function start() {
         Store.load(); Sound.toggle(Store.d.sound); UI.init();
-        let ok = false;
+        let ok = false, broke = false;
         try {
             await Promise.all(['900 40px Commissioner', '500 40px Commissioner', 'italic 20px "Old Standard"'].map((f) => document.fonts.load(f, 'АЯщё Ab')));
             ok = await Stage.init();
-        } catch (e) { console.error(e); }
+        } catch (e) { console.error(e); broke = true; }
+        // телефон отобрал графику во время загрузки: две попытки заново, и только потом подарок без игры
+        if (broke && again()) { await wait(900); location.reload(); return; }
         if (!ok) { Finale.plain(); return; }
+        again(true);
         const h = Stage.ham, d = Store.d; if (d.done) Finale.set(true); else if (d.sold) Finale.set(false); else if (d.L >= 7) Studio.enter(true); else Forest.enter(); if (!d.L) h.wear.hat = '';
         const show = async () => { Stage.play(); UI.el.app.classList.add('ready'); await wait(300); };
         if (Store.d.woke) await Intro.again(show); else await Intro.wake(show);
